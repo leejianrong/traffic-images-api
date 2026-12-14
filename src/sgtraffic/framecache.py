@@ -71,3 +71,19 @@ def load(
         return cam, img_path.read_bytes()
     except (OSError, ValueError, TypeError):
         return None
+
+
+def latest(
+    *, max_age: float = MAX_AGE, now: float | None = None
+) -> tuple[Camera, bytes] | None:
+    """The most recently saved usable frame of any camera, else ``None``."""
+    try:
+        files = sorted(
+            _dir().glob("*.jpg"), key=lambda f: f.stat().st_mtime, reverse=True
+        )
+    except OSError:
+        return None
+    for f in files:
+        if (hit := load(f.stem, max_age=max_age, now=now)) is not None:
+            return hit
+    return None

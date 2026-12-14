@@ -58,14 +58,20 @@ def _fatal(msg: str) -> None:
     raise typer.Exit(code=1)
 
 
-def _cameras(client: httpx.Client) -> list[Camera]:
-    try:
-        cams = api.fetch_cameras(client)
-    except TrafficAPIError as exc:
-        _fatal(str(exc))
+def _cameras_or_raise(client: httpx.Client) -> list[Camera]:
+    """Live cameras; an outage raises, an empty list exits (nothing to fall back to)."""
+    cams = api.fetch_cameras(client)
     if not cams:
         _fatal("No cameras are currently live. Try again shortly.")
     return cams
+
+
+def _cameras(client: httpx.Client) -> list[Camera]:
+    try:
+        return _cameras_or_raise(client)
+    except TrafficAPIError as exc:
+        _fatal(str(exc))
+        raise  # unreachable; _fatal exits.
 
 
 # --------------------------------------------------------------------------- #
@@ -631,7 +637,20 @@ def demo(
     regions with pixel-art vehicles on top.
     """
     with _client() as client:
-        cam = _cameras(client)[0]
+        cached: bytes | None = None
+        try:
+            cam = _cameras_or_raise(client)[0]
+        except TrafficAPIError as exc:
+            # The camera list is unreachable: fall back to the newest frame we
+            # saved while the API was up, if it's recent enough to be worth it.
+            hit = framecache.latest()
+            if hit is None:
+                _fatal(str(exc))
+                raise
+            cam, cached = hit
+            console.print(
+                f"[yellow]API unreachable ({exc}); showing the last cached frame.[/]"
+            )
         console.print(
             f"[dim]Picked[/] [bold yellow]{cam.camera_id}[/] [dim]({cam.name}). "
             f"First run downloads ~28 MB of models to ~/.cache/sgtraffic/.[/]"
@@ -642,7 +661,11 @@ def demo(
         segmenter = _build_segmenter(None)
         try:
             if once:
-                img = api.download_image(cam.image_url, client)
+                if cached is None:
+                    img = api.download_image(cam.image_url, client)
+                    framecache.save(cam, img)  # so a later outage has a frame
+                else:
+                    img = cached
                 _draw(
                     cam,
                     img,
@@ -650,6 +673,7 @@ def demo(
                     refresh=None,
                     detector=detector,
                     segmenter=segmenter,
+                    stale=cached is not None,
                 )
             else:
                 _stream(cam.camera_id, refresh, 4, client, detector, segmenter)

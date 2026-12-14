@@ -165,3 +165,101 @@ def test_view_still_fails_during_an_outage_with_no_cached_frame(monkeypatch):
 
     assert result.exit_code != 0
     assert "down" in result.output
+
+
+# --- demo outage fallback + framecache.latest ------------------------------- #
+def test_latest_returns_the_newest_frame_of_any_camera():
+    framecache.save(cam("2701"), b"older")
+    old = framecache._paths("2701")[0]  # type: ignore[index]
+    os.utime(old, (old.stat().st_mtime - 60, old.stat().st_mtime - 60))
+    framecache.save(cam("4712"), b"newer")
+
+    got = framecache.latest()
+
+    assert got is not None
+    assert got[0].camera_id == "4712"
+    assert got[1] == b"newer"
+
+
+def test_latest_skips_expired_frames_and_is_none_when_empty():
+    assert framecache.latest() is None
+
+    framecache.save(cam(), b"x")
+    path = framecache._paths("2701")[0]  # type: ignore[index]
+    old = path.stat().st_mtime - framecache.MAX_AGE - 5
+    os.utime(path, (old, old))
+
+    assert framecache.latest() is None
+
+
+def _demo_env(monkeypatch):
+    drawn: list[dict] = []
+    monkeypatch.setattr(cli, "_build_detector", lambda _m, _c: object())
+    monkeypatch.setattr(cli, "_build_segmenter", lambda _m: object())
+    monkeypatch.setattr(
+        cli, "_draw", lambda c, img, **kw: drawn.append({"cam": c, "img": img, **kw})
+    )
+    return drawn
+
+
+def test_demo_shows_a_cached_frame_marked_stale_when_the_list_is_unreachable(
+    monkeypatch,
+):
+    framecache.save(cam("2701"), b"cached-jpeg")
+    drawn = _demo_env(monkeypatch)
+
+    def boom(_client):
+        raise TrafficAPIError("down")
+
+    monkeypatch.setattr(cli.api, "fetch_cameras", boom)
+    monkeypatch.setattr(
+        cli.api, "download_image", lambda *_a: pytest.fail("must not hit the network")
+    )
+
+    cli.demo(once=True)
+
+    assert len(drawn) == 1
+    assert drawn[0]["cam"].camera_id == "2701"
+    assert drawn[0]["img"] == b"cached-jpeg"
+    assert drawn[0]["stale"] is True
+
+
+def test_demo_still_fails_on_an_outage_with_nothing_cached(monkeypatch):
+    import typer
+
+    drawn = _demo_env(monkeypatch)
+    monkeypatch.setattr(
+        cli.api,
+        "fetch_cameras",
+        lambda _c: (_ for _ in ()).throw(TrafficAPIError("down")),
+    )
+
+    with pytest.raises(typer.Exit):
+        cli.demo(once=True)
+
+    assert drawn == []
+
+
+def test_demo_with_no_live_cameras_does_not_use_the_cache(monkeypatch):
+    import typer
+
+    framecache.save(cam("2701"), b"cached-jpeg")
+    drawn = _demo_env(monkeypatch)
+    monkeypatch.setattr(cli.api, "fetch_cameras", lambda _c: [])
+
+    with pytest.raises(typer.Exit):
+        cli.demo(once=True)
+
+    assert drawn == []  # "nothing live" is an answer, not an outage
+
+
+def test_demo_draws_fresh_when_the_api_is_up(monkeypatch):
+    drawn = _demo_env(monkeypatch)
+    monkeypatch.setattr(cli.api, "fetch_cameras", lambda _c: [cam("2701")])
+    monkeypatch.setattr(cli.api, "download_image", lambda *_a: b"fresh")
+
+    cli.demo(once=True)
+
+    assert drawn[0]["img"] == b"fresh"
+    assert drawn[0]["stale"] is False
+    assert framecache.load("2701") == (cam("2701"), b"fresh")  # remembered
