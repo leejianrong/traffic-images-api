@@ -17,6 +17,14 @@ from sgtraffic.api import Camera, TrafficAPIError, download_image, fetch_cameras
 Handler = Callable[[httpx.Request], httpx.Response]
 
 
+@pytest.fixture(autouse=True)
+def sleeps(monkeypatch: pytest.MonkeyPatch) -> list[float]:
+    """Record backoff sleeps instead of actually waiting."""
+    recorded: list[float] = []
+    monkeypatch.setattr(api.time, "sleep", recorded.append)
+    return recorded
+
+
 # --------------------------------------------------------------------------- #
 # fixtures / helpers
 # --------------------------------------------------------------------------- #
@@ -193,6 +201,106 @@ def test_fetch_cameras_does_not_swallow_a_malformed_payload_as_a_network_error()
         fetch_cameras(client)
 
     assert "Unexpected API response structure" in str(ei.value)
+
+
+# --------------------------------------------------------------------------- #
+# retry / backoff
+# --------------------------------------------------------------------------- #
+def flaky_client(
+    *responses: httpx.Response | httpx.HTTPError,
+) -> tuple[httpx.Client, list[httpx.Request]]:
+    """A client that plays ``responses`` in order, recording every request."""
+    queue = list(responses)
+    seen: list[httpx.Request] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request)
+        item = queue.pop(0)
+        if isinstance(item, httpx.HTTPError):
+            raise item
+        return item
+
+    return mock_client(handler), seen
+
+
+@pytest.mark.parametrize("status", [429, 500, 502, 503, 504])
+def test_fetch_cameras_retries_transient_statuses_then_succeeds(
+    status: int, sleeps: list[float]
+):
+    ok = httpx.Response(200, json=payload(camera_entry("2701")))
+    client, seen = flaky_client(httpx.Response(status), ok)
+    with client:
+        assert [c.camera_id for c in fetch_cameras(client)] == ["2701"]
+
+    assert len(seen) == 2
+    assert sleeps == [0.5]
+
+
+def test_fetch_cameras_retries_network_errors_with_doubling_backoff(
+    sleeps: list[float],
+):
+    ok = httpx.Response(200, json=payload(camera_entry("2701")))
+    client, seen = flaky_client(
+        httpx.ConnectError("down"), httpx.ReadTimeout("slow"), ok
+    )
+    with client:
+        assert len(fetch_cameras(client)) == 1
+
+    assert len(seen) == 3
+    assert sleeps == [0.5, 1.0]
+
+
+def test_fetch_cameras_gives_up_after_the_attempt_limit(sleeps: list[float]):
+    client, seen = flaky_client(*[httpx.Response(503)] * 3)
+    with client, pytest.raises(TrafficAPIError) as ei:
+        fetch_cameras(client)
+
+    assert len(seen) == 3
+    assert len(sleeps) == 2  # no sleep after the final attempt
+    assert isinstance(ei.value.__cause__, httpx.HTTPStatusError)
+
+
+def test_a_404_is_not_retried(sleeps: list[float]):
+    client, seen = flaky_client(httpx.Response(404))
+    with client, pytest.raises(TrafficAPIError):
+        download_image("https://images.data.gov.sg/gone.jpg", client)
+
+    assert len(seen) == 1
+    assert sleeps == []
+
+
+def test_retry_after_is_honoured_but_capped(sleeps: list[float]):
+    ok = httpx.Response(200, json=payload(camera_entry("2701")))
+    client, _ = flaky_client(
+        httpx.Response(429, headers={"Retry-After": "3"}),
+        httpx.Response(429, headers={"Retry-After": "9999"}),
+        ok,
+    )
+    with client:
+        fetch_cameras(client)
+
+    assert sleeps == [3.0, api._BACKOFF_CAP]
+
+
+def test_an_unparseable_retry_after_falls_back_to_backoff(sleeps: list[float]):
+    ok = httpx.Response(200, json=payload(camera_entry("2701")))
+    client, _ = flaky_client(
+        httpx.Response(503, headers={"Retry-After": "Wed, 21 Oct 2026 07:28:00 GMT"}),
+        ok,
+    )
+    with client:
+        fetch_cameras(client)
+
+    assert sleeps == [0.5]
+
+
+def test_download_image_retries_transient_failures(sleeps: list[float]):
+    jpeg = make_png(8, 8)
+    client, _ = flaky_client(
+        httpx.ReadTimeout("slow"), httpx.Response(200, content=jpeg)
+    )
+    with client:
+        assert download_image("https://images.data.gov.sg/x.jpg", client) == jpeg
 
 
 # --------------------------------------------------------------------------- #
