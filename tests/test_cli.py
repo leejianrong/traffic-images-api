@@ -650,3 +650,60 @@ def test_distance_km_matches_known_values():
     assert distance_km(0, 0, 0, 0) == 0
     assert distance_km(0, 0, 1, 0) == pytest.approx(111.2, abs=0.1)  # 1 deg of lat
     assert distance_km(1.3, 103.8, 1.4, 103.9) == distance_km(1.4, 103.9, 1.3, 103.8)
+
+
+# --------------------------------------------------------------------------- #
+# old-frame warning
+# --------------------------------------------------------------------------- #
+def _cam_at(timestamp: str) -> Camera:
+    return Camera("2701", "u", timestamp, 1.0, 103.0, 1, 1)
+
+
+@pytest.fixture
+def clock(monkeypatch):
+    """Freeze cli._now at 2026-12-14 12:00 SGT."""
+    from datetime import datetime, timedelta, timezone
+
+    sgt = timezone(timedelta(hours=8))
+    monkeypatch.setattr(cli, "_now", lambda: datetime(2026, 12, 14, 12, 0, tzinfo=sgt))
+
+
+@pytest.mark.parametrize(
+    ("timestamp", "expected"),
+    [
+        ("2026-12-14T11:59:30+08:00", None),  # 30 s old
+        ("2026-12-14T11:56:00+08:00", None),  # 4 min: under the threshold
+        ("2026-12-14T11:55:00+08:00", "AGE 5m"),  # exactly the threshold
+        ("2026-12-14T11:48:10+08:00", "AGE 11m"),
+        ("2026-12-14T03:48:10+00:00", "AGE 11m"),  # same instant, other timezone
+        ("2026-12-14T12:05:00+08:00", None),  # clock skew: from the future
+    ],
+)
+def test_age_note_thresholds(clock, timestamp, expected):
+    assert cli._age_note(_cam_at(timestamp)) == expected
+
+
+@pytest.mark.parametrize("timestamp", ["", "garbage", "2026-12-14T11:00:00"])
+def test_age_note_is_silent_for_unusable_timestamps(clock, timestamp):
+    assert cli._age_note(_cam_at(timestamp)) is None
+
+
+def test_plain_summary_carries_the_age_note(clock):
+    old = cli._plain_summary(_cam_at("2026-12-14T11:40:00+08:00"), None, None)
+    fresh = cli._plain_summary(_cam_at("2026-12-14T11:59:00+08:00"), None, None)
+
+    assert old.endswith("AGE 20m")
+    assert "AGE" not in fresh
+
+
+def test_framed_subtitle_carries_the_age_note(clock, monkeypatch):
+    monkeypatch.setattr(cli, "_color_ok", lambda: True)
+    monkeypatch.setattr(cli.console, "clear", lambda: None)
+    out = io.StringIO()
+    monkeypatch.setattr(cli.sys, "stdout", out)
+
+    cli._draw(
+        _cam_at("2026-12-14T11:40:00+08:00"), make_png(64, 36), bits=4, refresh=None
+    )
+
+    assert "AGE 20m" in out.getvalue()
