@@ -173,9 +173,39 @@ def download_image(url: str, client: httpx.Client | None = None) -> bytes:
             client.close()
 
 
+def suggest_alternatives(
+    cameras: list[Camera], camera_id: str, limit: int = 3
+) -> list[Camera]:
+    """Live cameras most likely to be what the user meant by ``camera_id``.
+
+    Same expressway first (ids in a zone are numerically close), then by how
+    near the id is numerically. Non-numeric ids sort last but never raise.
+    """
+    zone = expressway(camera_id)
+
+    def key(cam: Camera) -> tuple[bool, float]:
+        try:
+            gap = abs(int(cam.camera_id) - int(camera_id))
+        except ValueError:
+            gap = float("inf")
+        return (cam.expressway != zone, gap)
+
+    return sorted(cameras, key=key)[:limit]
+
+
 def get_camera(camera_id: str, client: httpx.Client | None = None) -> Camera:
-    """Fetch a single camera by id, raising if it isn't currently live."""
-    for cam in fetch_cameras(client):
+    """Fetch a single camera by id, raising if it isn't currently live.
+
+    The error lists the nearest live cameras, since the live set shrinks and
+    grows through the day and a remembered id is often simply offline.
+    """
+    cameras = fetch_cameras(client)
+    for cam in cameras:
         if cam.camera_id == camera_id:
             return cam
-    raise TrafficAPIError(f"Camera {camera_id!r} is not currently available")
+    msg = f"Camera {camera_id!r} is not currently available."
+    near = suggest_alternatives(cameras, camera_id)
+    if near:
+        listing = ", ".join(f"{c.camera_id} ({c.name})" for c in near)
+        msg += f" Live nearby: {listing}."
+    raise TrafficAPIError(msg)
