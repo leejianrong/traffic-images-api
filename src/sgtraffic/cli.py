@@ -26,7 +26,7 @@ from rich.panel import Panel
 from rich.progress import Progress
 from rich.table import Table
 
-from . import api, congestion, render, segment, sprites, tiles
+from . import api, congestion, framecache, render, segment, sprites, tiles
 from .api import Camera, TrafficAPIError
 from .congestion import Congestion
 from .detect import Detection, DetectionError, Detector, resolve_model
@@ -312,6 +312,29 @@ def _save_png(small: Image.Image, path: Path) -> None:
         _fatal(f"Could not save {path}: {exc}")
 
 
+def _fetch_frame(
+    camera_id: str, client: httpx.Client, *, allow_stale: bool
+) -> tuple[Camera, bytes, bool]:
+    """Fetch camera + image, remembering the frame; ``(cam, image, stale)``.
+
+    If the API is unreachable and a recent frame is cached, that frame comes back
+    with ``stale=True``. A camera that is simply not live is *not* an outage and
+    never falls back: the user asked for something that doesn't exist right now.
+    """
+    try:
+        cam = api.get_camera(camera_id, client)
+        img = api.download_image(cam.image_url, client)
+    except api.CameraNotLive:
+        raise
+    except TrafficAPIError:
+        hit = framecache.load(camera_id) if allow_stale else None
+        if hit is None:
+            raise
+        return hit[0], hit[1], True
+    framecache.save(cam, img)
+    return cam, img, False
+
+
 def _color_ok() -> bool:
     """Whether the raster can be shown: a real terminal and no NO_COLOR.
 
@@ -321,10 +344,14 @@ def _color_ok() -> bool:
     return sys.stdout.isatty() and not os.environ.get("NO_COLOR")
 
 
-def _plain_summary(cam: Camera, cong: Congestion | None, saved: Path | None) -> str:
+def _plain_summary(
+    cam: Camera, cong: Congestion | None, saved: Path | None, stale: bool = False
+) -> str:
     """One colorless line per frame, for pipes, logs and NO_COLOR."""
     ts = cam.timestamp.replace("T", " ")[:19] or "unknown"
     parts = [f"cam {cam.camera_id}", cam.name, f"{ts} SGT"]
+    if stale:
+        parts.append("STALE")
     if cong is not None:
         counts = " ".join(
             f"{label}:{cong.counts.get(cat, 0)}" for cat, label in _HUD_LABELS
@@ -345,6 +372,7 @@ def _draw(
     segmenter: Segmenter | None = None,
     save: Path | None = None,
     plain: bool = False,
+    stale: bool = False,
 ) -> None:
     """Clear screen and paint one framed frame (raw ANSI, printed directly).
 
@@ -359,7 +387,7 @@ def _draw(
             )
             if save is not None:
                 _save_png(small, save)
-        print(_plain_summary(cam, cong, save), flush=True)
+        print(_plain_summary(cam, cong, save, stale), flush=True)
         return
     gauge = None
     if detector is not None or segmenter is not None or save is not None:
@@ -379,6 +407,8 @@ def _draw(
         if refresh
         else f"cam {cam.camera_id} · {ts} SGT"
     )
+    if stale:
+        hint += " · STALE (API unreachable)"
     framed = render.frame(
         result, title=f"▓▒░  {cam.name}  ░▒▓", subtitle=hint, gauge=gauge
     )
@@ -473,8 +503,7 @@ def view(
             if interval:
                 _stream(camera_id, interval, bits, client, detector, segmenter, plain)
             else:
-                cam = api.get_camera(camera_id, client)
-                img = api.download_image(cam.image_url, client)
+                cam, img, stale = _fetch_frame(camera_id, client, allow_stale=True)
                 _draw(
                     cam,
                     img,
@@ -484,6 +513,7 @@ def view(
                     segmenter=segmenter,
                     save=save,
                     plain=plain,
+                    stale=stale,
                 )
         except TrafficAPIError as exc:
             _fatal(str(exc))
@@ -555,8 +585,10 @@ def _stream(
             # terminal size are re-evaluated -- resize the window mid-stream
             # and the next frame simply fits the new dimensions.
             try:
-                cam = api.get_camera(camera_id, client)
-                img = api.download_image(cam.image_url, client)
+                # A stale frame is only offered for the very first draw; after
+                # that we keep what is already on screen rather than re-draw
+                # old news every cycle.
+                cam, img, stale = _fetch_frame(camera_id, client, allow_stale=not shown)
             except TrafficAPIError as exc:
                 # A hiccup after the first good frame shouldn't kill the
                 # monitor: keep the last frame on screen and try again.
@@ -573,6 +605,7 @@ def _stream(
                 detector=detector,
                 segmenter=segmenter,
                 plain=plain,
+                stale=stale,
             )
             shown = True
             time.sleep(interval)

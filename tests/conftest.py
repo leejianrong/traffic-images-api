@@ -53,3 +53,13 @@ def seg_logits(class_grid: list[list[int]], num_classes: int = 19):
 def square_png() -> bytes:
     """A 640x640 image: letterboxing is identity (gain=1, pad=0)."""
     return make_png(640, 640)
+
+
+@pytest.fixture(autouse=True)
+def _isolated_frame_cache(tmp_path_factory, monkeypatch):
+    """Keep the frame cache out of the real ~/.cache and out of other tests.
+
+    Read at call time by ``framecache``, so setting it per test is enough. (The
+    model cache dir is fixed at import and is unaffected.)
+    """
+    monkeypatch.setenv("SGTRAFFIC_CACHE", str(tmp_path_factory.mktemp("cache")))

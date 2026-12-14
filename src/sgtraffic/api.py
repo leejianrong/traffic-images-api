@@ -71,6 +71,10 @@ class TrafficAPIError(RuntimeError):
     """Raised when the API is unreachable or returns an unexpected payload."""
 
 
+class CameraNotLive(TrafficAPIError):
+    """The API answered fine, but this camera isn't in the live set right now."""
+
+
 def _parse(payload: dict) -> list[Camera]:
     """Turn the raw JSON into a sorted list of :class:`Camera` objects."""
     try:
@@ -208,4 +212,4 @@ def get_camera(camera_id: str, client: httpx.Client | None = None) -> Camera:
     if near:
         listing = ", ".join(f"{c.camera_id} ({c.name})" for c in near)
         msg += f" Live nearby: {listing}."
-    raise TrafficAPIError(msg)
+    raise CameraNotLive(msg)
