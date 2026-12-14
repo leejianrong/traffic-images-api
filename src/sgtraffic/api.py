@@ -25,6 +25,7 @@ Response shape (trimmed)::
 
 from __future__ import annotations
 
+import time
 from dataclasses import dataclass
 
 import httpx
@@ -35,6 +36,12 @@ API_URL = "https://api.data.gov.sg/v1/transport/traffic-images"
 # Pretend to be a normal client; some CDNs are picky about empty UAs.
 _HEADERS = {"User-Agent": "sgtraffic-cli/0.1 (+https://data.gov.sg)"}
 _TIMEOUT = httpx.Timeout(15.0, connect=10.0)
+
+# Transient failures are retried; anything else (404, malformed payload) is not.
+_RETRY_STATUSES = frozenset({429, 500, 502, 503, 504})
+_ATTEMPTS = 3
+_BACKOFF_BASE = 0.5  # seconds; doubles each retry
+_BACKOFF_CAP = 10.0  # also caps a server-sent Retry-After
 
 
 @dataclass(slots=True, frozen=True)
@@ -101,6 +108,39 @@ def _parse(payload: dict) -> list[Camera]:
     return cameras
 
 
+def _retry_delay(attempt: int, resp: httpx.Response | None) -> float:
+    """Seconds to wait before retry ``attempt`` (1-based), honouring Retry-After."""
+    delay = _BACKOFF_BASE * 2 ** (attempt - 1)
+    if resp is not None:
+        try:
+            delay = max(delay, float(resp.headers.get("Retry-After", "")))
+        except ValueError:
+            pass  # absent, or an HTTP-date we don't parse: keep our own backoff
+    return min(delay, _BACKOFF_CAP)
+
+
+def _get(client: httpx.Client, url: str) -> httpx.Response:
+    """GET with capped exponential backoff on transient failures.
+
+    Retries timeouts, connection errors, 429 and 5xx. The final failure is
+    raised unchanged so callers keep wrapping it into ``TrafficAPIError``.
+    """
+    for attempt in range(1, _ATTEMPTS + 1):
+        try:
+            resp = client.get(url)
+        except (httpx.TimeoutException, httpx.TransportError):
+            if attempt == _ATTEMPTS:
+                raise
+            time.sleep(_retry_delay(attempt, None))
+            continue
+        if resp.status_code in _RETRY_STATUSES and attempt < _ATTEMPTS:
+            time.sleep(_retry_delay(attempt, resp))
+            continue
+        resp.raise_for_status()
+        return resp
+    raise AssertionError("unreachable")  # pragma: no cover
+
+
 def fetch_cameras(client: httpx.Client | None = None) -> list[Camera]:
     """Fetch the current list of live traffic cameras.
 
@@ -110,8 +150,7 @@ def fetch_cameras(client: httpx.Client | None = None) -> list[Camera]:
     owns_client = client is None
     client = client or httpx.Client(headers=_HEADERS, timeout=_TIMEOUT)
     try:
-        resp = client.get(API_URL)
-        resp.raise_for_status()
+        resp = _get(client, API_URL)
         return _parse(resp.json())
     except httpx.HTTPError as exc:
         raise TrafficAPIError(f"Failed to reach traffic API: {exc}") from exc
@@ -125,8 +164,7 @@ def download_image(url: str, client: httpx.Client | None = None) -> bytes:
     owns_client = client is None
     client = client or httpx.Client(headers=_HEADERS, timeout=_TIMEOUT)
     try:
-        resp = client.get(url)
-        resp.raise_for_status()
+        resp = _get(client, url)
         return resp.content
     except httpx.HTTPError as exc:
         raise TrafficAPIError(f"Failed to download image: {exc}") from exc
