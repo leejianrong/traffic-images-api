@@ -73,10 +73,26 @@ def list_cameras(
         bool,
         typer.Option("--json", help="Print machine-readable JSON instead of a table."),
     ] = False,
+    filter_text: Annotated[
+        str | None,
+        typer.Option(
+            "--filter",
+            "-f",
+            help="Only cameras whose id, name or expressway contains this text.",
+        ),
+    ] = None,
 ) -> None:
     """List every live camera, grouped by expressway."""
     with _client() as client:
         cams = _cameras(client)
+
+    if filter_text:
+        needle = filter_text.strip().lower()
+        cams = [
+            c
+            for c in cams
+            if needle in f"{c.camera_id} {c.name} {c.expressway}".lower()
+        ]
 
     if as_json:
         # Plain print, not Rich: no wrapping, markup or color codes in the output.
@@ -96,6 +112,10 @@ def list_cameras(
                 indent=2,
             )
         )
+        return
+
+    if not cams:
+        console.print(f"[yellow]No live cameras match {filter_text!r}.[/]")
         return
 
     table = Table(

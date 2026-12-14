@@ -400,3 +400,47 @@ def test_view_save_reports_an_unwritable_path(one_camera, tmp_path):
 
     assert result.exit_code != 0
     assert "Could not save" in result.output
+
+
+# --------------------------------------------------------------------------- #
+# list --filter
+# --------------------------------------------------------------------------- #
+@pytest.mark.parametrize(
+    ("needle", "expected"),
+    [
+        ("woodlands", ["2701"]),  # name, case-insensitive
+        ("WOODLANDS", ["2701"]),
+        ("aye", ["4712"]),  # expressway code
+        ("4712", ["4712"]),  # id
+        ("  tuas ", ["4712"]),  # surrounding whitespace is ignored
+        ("(", ["2701", "4712"]),  # matches both names
+        ("nowhere", []),
+    ],
+)
+def test_list_filter_matches_id_name_or_expressway(monkeypatch, needle, expected):
+    monkeypatch.setattr(cli.api, "fetch_cameras", lambda _client: _list_cams())
+
+    result = CliRunner().invoke(cli.app, ["list", "--json", "--filter", needle])
+
+    assert result.exit_code == 0
+    assert [c["id"] for c in json.loads(result.output)] == expected
+
+
+def test_list_filter_with_no_match_says_so_in_the_table_view(monkeypatch):
+    monkeypatch.setattr(cli.api, "fetch_cameras", lambda _client: _list_cams())
+
+    result = CliRunner().invoke(cli.app, ["list", "-f", "nowhere"])
+
+    assert result.exit_code == 0
+    assert "No live cameras match" in result.output
+    assert "cameras live" not in result.output
+
+
+def test_list_filter_narrows_the_table(monkeypatch):
+    monkeypatch.setattr(cli.api, "fetch_cameras", lambda _client: _list_cams())
+
+    result = CliRunner().invoke(cli.app, ["list", "-f", "woodlands"])
+
+    assert "2701" in result.output
+    assert "4712" not in result.output
+    assert "1 cameras live" in result.output
