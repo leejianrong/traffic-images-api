@@ -10,6 +10,7 @@ Commands
 from __future__ import annotations
 
 import itertools
+import json
 import time
 from typing import Annotated
 
@@ -66,10 +67,35 @@ def _cameras(client: httpx.Client) -> list[Camera]:
 # `list`
 # --------------------------------------------------------------------------- #
 @app.command("list")
-def list_cameras() -> None:
+def list_cameras(
+    as_json: Annotated[
+        bool,
+        typer.Option("--json", help="Print machine-readable JSON instead of a table."),
+    ] = False,
+) -> None:
     """List every live camera, grouped by expressway."""
     with _client() as client:
         cams = _cameras(client)
+
+    if as_json:
+        # Plain print, not Rich: no wrapping, markup or color codes in the output.
+        print(
+            json.dumps(
+                [
+                    {
+                        "id": cam.camera_id,
+                        "name": cam.name,
+                        "expressway": cam.expressway,
+                        "latitude": cam.latitude,
+                        "longitude": cam.longitude,
+                    }
+                    for cam in cams
+                ],
+                ensure_ascii=False,
+                indent=2,
+            )
+        )
+        return
 
     table = Table(
         title="[bold #39ff14]🚦 LIVE SG TRAFFIC CAMERAS 🚦[/]",

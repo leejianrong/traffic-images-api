@@ -4,12 +4,14 @@ driven by fake models so no real model or network is involved."""
 from __future__ import annotations
 
 import io
+import json
 
 import numpy as np
 import pytest
 import typer
 from conftest import make_png
 from PIL import Image
+from typer.testing import CliRunner
 
 from sgtraffic import cli, render
 from sgtraffic.api import Camera, TrafficAPIError
@@ -175,6 +177,35 @@ def test_demo_fails_before_downloading_a_model_when_no_camera_is_live(monkeypatc
         cli.demo(once=True)
 
     assert built == []
+
+
+def _list_cams() -> list[Camera]:
+    return [
+        Camera("2701", "https://x/a.jpg", "t", 1.29, 103.85, 10, 10),
+        Camera("4712", "https://x/b.jpg", "t", 1.31, 103.7, 10, 10),
+    ]
+
+
+def test_list_json_emits_only_parseable_json(monkeypatch):
+    monkeypatch.setattr(cli.api, "fetch_cameras", lambda _client: _list_cams())
+
+    result = CliRunner().invoke(cli.app, ["list", "--json"])
+
+    assert result.exit_code == 0
+    data = json.loads(result.output)  # nothing but JSON on stdout
+    assert [c["id"] for c in data] == ["2701", "4712"]
+    assert set(data[0]) == {"id", "name", "expressway", "latitude", "longitude"}
+    assert data[0]["latitude"] == 1.29
+
+
+def test_list_without_json_still_renders_the_table(monkeypatch):
+    monkeypatch.setattr(cli.api, "fetch_cameras", lambda _client: _list_cams())
+
+    result = CliRunner().invoke(cli.app, ["list"])
+
+    assert result.exit_code == 0
+    assert "2701" in result.output
+    assert "cameras live" in result.output
 
 
 def _stream_cam() -> Camera:
