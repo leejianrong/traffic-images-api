@@ -146,6 +146,8 @@ are not obvious from the code alone:
 - **Integrity failures are not network failures.** `ModelIntegrityError` (a `DetectionError` subclass; re-wrapped as `SegmentationError` on the segment path) exists so the two can't be confused. A dead mirror means *try again later*; a digest mismatch means *the file you were served is not the file we pinned*, so the cached copy is deleted and nothing is executed. A tampered mirror falls through to the next one just like a dead one, but its line in the aggregate error says `Integrity check FAILED`.
 - **Replacement weights must match the assumed tensor layout.** Detection expects a stock COCO YOLOv8n export: input `(1, 3, 640, 640)` float32, output `(1, 84, 8400)`. Segmentation expects a 19-class Cityscapes SegFormer whose channel order follows the `trainId` convention baked into `CITYSCAPES_TO_CATEGORY`. Get that ordering wrong and the road gets painted with the sky tile, which *looks* fine and is completely wrong.
 
+- **CI can be disabled by GitHub for inactivity.** After 60 days with no repo activity, scheduled workflows go to `disabled_inactivity` and PRs silently get no checks (the weekly schedule does not count as activity). `.github/workflows/keepalive.yml` re-enables CI twice a month; whether that resets the clock is unverified. If a PR shows no checks, run `gh workflow list --all` and then `gh workflow enable CI`.
+
 ### Runbook: a model mirror died or changed
 `pytest -m integration` goes red on `test_default_..._url_resolves` (gone) or
 `test_pinned_source_still_serves_the_bytes_we_recorded` (changed). To re-pin:
