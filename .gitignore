@@ -11,3 +11,4 @@ wheels/
 
 # Agent worktrees (transient; never commit)
 .claude/worktrees/
+.coverage

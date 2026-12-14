@@ -56,6 +56,36 @@ jobs:
       - name: pytest
         run: uv run pytest -q
 
+  # Per-module coverage of the offline suite, written to the job summary.
+  #
+  # ADVISORY, NOT A GATE: no threshold, and continue-on-error so a coverage
+  # hiccup can never turn a required check red. It is a separate job rather
+  # than flags on `test` on purpose: the required `pytest (offline)` job stays
+  # exactly what the pre-push hook runs. pytest-cov is added ephemerally with
+  # `--with` (pinned), so it is not a project dependency and uv.lock is untouched.
+  coverage:
+    name: coverage (advisory)
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.8.17"
+          enable-cache: true
+      - name: install (frozen)
+        run: uv sync --frozen
+      - name: pytest with coverage
+        run: uv run --frozen --with pytest-cov==7.1.0 pytest -q --cov=sgtraffic --cov-report=
+      - name: publish coverage to the job summary
+        if: always()
+        run: |
+          {
+            echo "## Offline test coverage"
+            echo
+            uv run --frozen --with pytest-cov==7.1.0 coverage report --format=markdown
+          } >> "$GITHUB_STEP_SUMMARY"
+
   # Dependency vulnerability scan over the *locked* set (uv.lock -> a fully
   # hashed requirements file -> pip-audit against the PyPI advisory database).
   # Runs in parallel with quality/test and shares nothing with them, so it
