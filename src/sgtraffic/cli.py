@@ -14,6 +14,7 @@ import json
 import os
 import sys
 import time
+from datetime import datetime
 from importlib import metadata
 from pathlib import Path
 from typing import Annotated
@@ -402,6 +403,32 @@ def _color_ok() -> bool:
     return sys.stdout.isatty() and not os.environ.get("NO_COLOR")
 
 
+# A camera image older than this is flagged. The API refreshes about every
+# minute, so five minutes means something upstream has stopped updating.
+OLD_FRAME_MINUTES = 5
+
+
+def _now() -> datetime:
+    """Timezone-aware 'now'; a seam so tests don't depend on the real clock."""
+    return datetime.now().astimezone()
+
+
+def _age_note(cam: Camera) -> str | None:
+    """``"AGE 12m"`` when the frame's own timestamp is old, else ``None``.
+
+    Unparseable or timezone-less timestamps give ``None``: better silent than a
+    wrong warning.
+    """
+    try:
+        taken = datetime.fromisoformat(cam.timestamp)
+    except ValueError:
+        return None
+    if taken.tzinfo is None:
+        return None
+    minutes = int((_now() - taken).total_seconds() // 60)
+    return f"AGE {minutes}m" if minutes >= OLD_FRAME_MINUTES else None
+
+
 def _plain_summary(
     cam: Camera, cong: Congestion | None, saved: Path | None, stale: bool = False
 ) -> str:
@@ -410,6 +437,8 @@ def _plain_summary(
     parts = [f"cam {cam.camera_id}", cam.name, f"{ts} SGT"]
     if stale:
         parts.append("STALE")
+    if (age := _age_note(cam)) is not None:
+        parts.append(age)
     if cong is not None:
         counts = " ".join(
             f"{label}:{cong.counts.get(cat, 0)}" for cat, label in _HUD_LABELS
@@ -467,6 +496,8 @@ def _draw(
     )
     if stale:
         hint += " · STALE (API unreachable)"
+    if (age := _age_note(cam)) is not None:
+        hint += f" · {age}"
     framed = render.frame(
         result, title=f"▓▒░  {cam.name}  ░▒▓", subtitle=hint, gauge=gauge
     )

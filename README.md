@@ -205,6 +205,10 @@ a mirror may be down. Download the `.onnx` file by other means and pass it with
 says `Integrity check FAILED` is different: the file served didn't match the
 pinned digest, so nothing was executed. Report it rather than working around it.
 
+**The frame says AGE 12m.** The camera's own timestamp is more than five minutes
+old, so the API is serving a frame that upstream has stopped refreshing. Nothing
+is wrong on your end; try another camera.
+
 **The frame says STALE.** The API was unreachable, so `view` redrew the last good
 frame for that camera (kept in `~/.cache/sgtraffic/frames/`, offered for up to
 10 minutes). A camera that isn't live never falls back to a cached frame.
