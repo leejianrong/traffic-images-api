@@ -1,0 +1,33 @@
+name: Keepalive
+
+# GitHub disables scheduled workflows in a repo with no activity for 60 days,
+# and CI's own weekly schedule does not count as activity, so a quiet repo
+# loses CI (it went to `disabled_inactivity` once; PRs then got no checks).
+#
+# This re-enables CI through the API twice a month. It needs no commits (main
+# is protected) and no third-party action, just the built-in token and `gh`.
+#
+# Assumption, not verified against GitHub docs: that an enable call counts as
+# activity and resets the 60-day clock. If it doesn't, the fallback is manual:
+# `gh workflow enable CI` (see docs/adr or CLAUDE.md), and GitHub emails a
+# warning before it disables anything.
+on:
+  schedule:
+    - cron: "41 4 1,15 * *"
+  workflow_dispatch:
+
+permissions:
+  actions: write
+
+jobs:
+  keepalive:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Re-enable CI and this workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh workflow enable ci.yml
+          gh workflow enable keepalive.yml
+          gh workflow list --all
