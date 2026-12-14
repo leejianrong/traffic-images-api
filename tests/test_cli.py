@@ -329,3 +329,74 @@ def test_view_with_refresh_streams_and_once_overrides_it(monkeypatch):
 
     CliRunner().invoke(cli.app, ["view", "2701", "-r", "20", "--once"])
     assert streamed == [20] and drawn == ["2701"]  # --once drew one frame instead
+
+
+# --------------------------------------------------------------------------- #
+# view --save
+# --------------------------------------------------------------------------- #
+@pytest.fixture
+def one_camera(monkeypatch):
+    cam = _list_cams()[0]
+    monkeypatch.setattr(cli.api, "get_camera", lambda _id, _c: cam)
+    monkeypatch.setattr(cli.api, "download_image", lambda _u, _c: make_png(64, 36))
+    monkeypatch.setenv("COLUMNS", "40")
+    monkeypatch.setenv("LINES", "30")
+    return cam
+
+
+def test_view_save_writes_a_png_of_the_pixel_art_buffer(one_camera, tmp_path):
+    out = tmp_path / "frame.png"
+
+    result = CliRunner().invoke(cli.app, ["view", "2701", "--save", str(out)])
+
+    assert result.exit_code == 0
+    with Image.open(out) as img:
+        assert img.format == "PNG"
+        # Dimensions are exactly the half-block buffer, scaled by whole pixels.
+        buf, _ = render.prepare_frame(make_png(64, 36), bits=4)
+        assert img.size == (buf.width * cli._SAVE_SCALE, buf.height * cli._SAVE_SCALE)
+
+
+def test_view_save_matches_what_is_drawn_to_the_terminal(one_camera, tmp_path):
+    out = tmp_path / "frame.png"
+
+    result = CliRunner().invoke(cli.app, ["view", "2701", "--save", str(out)])
+
+    # The same frame, flattened to half-blocks, is still printed.
+    assert "\x1b[48;2;" in result.output
+    with Image.open(out) as img:
+        buf, _ = render.prepare_frame(make_png(64, 36), bits=4)
+        top_left = img.convert("RGB").getpixel((0, 0))
+        assert top_left == buf.convert("RGB").getpixel((0, 0))
+
+
+def test_view_save_is_allowed_with_once_on_a_live_monitor_command(one_camera, tmp_path):
+    out = tmp_path / "frame.png"
+
+    result = CliRunner().invoke(
+        cli.app, ["view", "2701", "-r", "20", "--once", "--save", str(out)]
+    )
+
+    assert result.exit_code == 0
+    assert out.exists()
+
+
+def test_view_save_refuses_a_live_refresh_loop(one_camera, tmp_path):
+    out = tmp_path / "frame.png"
+
+    result = CliRunner().invoke(
+        cli.app, ["view", "2701", "-r", "20", "--save", str(out)]
+    )
+
+    assert result.exit_code != 0
+    assert "--once" in result.output
+    assert not out.exists()
+
+
+def test_view_save_reports_an_unwritable_path(one_camera, tmp_path):
+    result = CliRunner().invoke(
+        cli.app, ["view", "2701", "--save", str(tmp_path / "nope" / "f.png")]
+    )
+
+    assert result.exit_code != 0
+    assert "Could not save" in result.output

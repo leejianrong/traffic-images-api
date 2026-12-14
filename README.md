@@ -96,6 +96,8 @@ uv run sgtraffic view 2702          # one snapshot from a specific camera
 uv run sgtraffic view 6710 -r 20    # live monitor, new frame every 20s
 uv run sgtraffic view 2705 -d       # vehicle sprites + congestion score
 uv run sgtraffic view 2705 -d -s    # full de-make: tiles + sprites
+uv run sgtraffic view 2705 --save out.png   # also write the frame to a PNG
+uv run sgtraffic list --json        # camera list as JSON, for scripts
 ```
 
 `python -m sgtraffic` works too. Run `list` first if you want a real camera id,

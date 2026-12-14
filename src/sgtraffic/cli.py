@@ -12,6 +12,7 @@ from __future__ import annotations
 import itertools
 import json
 import time
+from pathlib import Path
 from typing import Annotated
 
 import httpx
@@ -235,13 +236,13 @@ def _stamp_detections(
     return congestion.score(detections, (orig_w, orig_h))
 
 
-def _analyze_frame(
+def _analyze_buffer(
     image_bytes: bytes,
     bits: int,
     *,
     detector: Detector | None = None,
     segmenter: Segmenter | None = None,
-) -> tuple[render.RenderResult, Congestion | None]:
+) -> tuple[Image.Image, Congestion | None]:
     """Prepare the buffer, optionally tile the background and stamp vehicles.
 
     Order matters: background tiles are painted first (so sprites sit on top),
@@ -256,7 +257,37 @@ def _analyze_frame(
         if detector is not None
         else None
     )
+    return small, cong
+
+
+def _analyze_frame(
+    image_bytes: bytes,
+    bits: int,
+    *,
+    detector: Detector | None = None,
+    segmenter: Segmenter | None = None,
+) -> tuple[render.RenderResult, Congestion | None]:
+    """:func:`_analyze_buffer`, flattened into half-block rows."""
+    small, cong = _analyze_buffer(
+        image_bytes, bits, detector=detector, segmenter=segmenter
+    )
     return render.lines_from_image(small), cong
+
+
+# Each buffer pixel becomes an 8x8 block in the saved PNG (120 cols -> 960px).
+_SAVE_SCALE = 8
+
+
+def _save_png(small: Image.Image, path: Path) -> None:
+    """Write the pixel-art buffer to ``path``, upscaled with hard edges."""
+    big = small.resize(
+        (small.width * _SAVE_SCALE, small.height * _SAVE_SCALE),
+        Image.Resampling.NEAREST,
+    )
+    try:
+        big.save(path, format="PNG")
+    except OSError as exc:
+        _fatal(f"Could not save {path}: {exc}")
 
 
 def _draw(
@@ -267,15 +298,19 @@ def _draw(
     refresh: int | None,
     detector: Detector | None = None,
     segmenter: Segmenter | None = None,
+    save: Path | None = None,
 ) -> None:
     """Clear screen and paint one framed frame (raw ANSI, printed directly)."""
     gauge = None
-    if detector is not None or segmenter is not None:
-        result, cong = _analyze_frame(
+    if detector is not None or segmenter is not None or save is not None:
+        small, cong = _analyze_buffer(
             image_bytes, bits, detector=detector, segmenter=segmenter
         )
+        result = render.lines_from_image(small)
         if cong is not None:
             gauge = _gauge(cong, result.cols)
+        if save is not None:
+            _save_png(small, save)
     else:
         result = render.render_result(image_bytes, bits=bits)
     ts = cam.timestamp.replace("T", " ")[:19] or "unknown"
@@ -346,6 +381,14 @@ def view(
             help="Path to a segmentation .onnx model (else auto-download+cache).",
         ),
     ] = None,
+    save: Annotated[
+        Path | None,
+        typer.Option(
+            "--save",
+            help="Also write the rendered frame to this PNG (single frame only).",
+            dir_okay=False,
+        ),
+    ] = None,
 ) -> None:
     """Render a camera snapshot. Use --refresh N to stream it like a monitor.
 
@@ -353,6 +396,8 @@ def view(
     regions with pixel-art vehicles stamped on top.
     """
     interval = None if once else refresh
+    if save is not None and interval:
+        _fatal("--save writes one frame; add --once to save from a live monitor.")
     detector = _build_detector(model, conf) if detect else None
     segmenter = _build_segmenter(seg_model) if seg else None
     with _client() as client:
@@ -369,6 +414,7 @@ def view(
                     refresh=None,
                     detector=detector,
                     segmenter=segmenter,
+                    save=save,
                 )
         except TrafficAPIError as exc:
             _fatal(str(exc))
