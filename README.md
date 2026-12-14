@@ -203,6 +203,11 @@ a mirror may be down. Download the `.onnx` file by other means and pass it with
 says `Integrity check FAILED` is different: the file served didn't match the
 pinned digest, so nothing was executed. Report it rather than working around it.
 
+**Output is one plain line instead of a picture.** That is deliberate when stdout
+isn't a terminal (piped, redirected) or `NO_COLOR` is set: the art is all color,
+so it would just be escape codes. Run it in a terminal, or add `--save out.png`
+to keep the frame (it still writes the PNG in this mode).
+
 **Sprites look like smudges.** Give it more columns and pick a camera with close
 traffic. See "Seeing the sprites at a decent size" above.
 
