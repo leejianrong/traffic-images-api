@@ -587,3 +587,66 @@ def test_version_falls_back_when_metadata_is_missing(monkeypatch):
 
     assert result.exit_code == 0
     assert result.output.strip() == "sgtraffic unknown"
+
+
+# --------------------------------------------------------------------------- #
+# list --near
+# --------------------------------------------------------------------------- #
+def _near_cams() -> list[Camera]:
+    return [
+        Camera("2701", "u", "t", 1.4300, 103.7700, 1, 1),  # Woodlands, far north
+        Camera("4712", "u", "t", 1.3500, 103.8200, 1, 1),  # ~0.2 km from origin
+        Camera("1001", "u", "t", 1.2900, 103.8500, 1, 1),  # city, ~7 km
+        Camera("9999", "u", "t", 0.0, 0.0, 1, 1),  # no coordinates from the API
+    ]
+
+
+def _run_near(monkeypatch, *args: str):
+    monkeypatch.setattr(cli.api, "fetch_cameras", lambda _c: _near_cams())
+    return CliRunner().invoke(cli.app, ["list", *args])
+
+
+def test_near_sorts_by_distance_and_puts_unlocated_cameras_last(monkeypatch):
+    result = _run_near(monkeypatch, "--json", "--near", "1.35,103.82")
+
+    data = json.loads(result.output)
+    assert [c["id"] for c in data] == ["4712", "1001", "2701", "9999"]
+    assert data[0]["distance_km"] < 1
+    assert 6 < data[1]["distance_km"] < 9
+    assert data[-1]["distance_km"] is None
+
+
+def test_json_has_no_distance_field_without_near(monkeypatch):
+    result = _run_near(monkeypatch, "--json")
+
+    assert all("distance_km" not in c for c in json.loads(result.output))
+
+
+def test_near_works_together_with_filter(monkeypatch):
+    result = _run_near(monkeypatch, "--json", "--near", "1.35,103.82", "-f", "aye")
+
+    assert [c["id"] for c in json.loads(result.output)] == ["4712"]
+
+
+def test_near_table_shows_a_km_column_in_distance_order(monkeypatch):
+    result = _run_near(monkeypatch, "--near", "1.35,103.82")
+
+    assert result.exit_code == 0
+    assert "Km" in result.output
+    assert result.output.index("4712") < result.output.index("1001")
+
+
+@pytest.mark.parametrize("bad", ["abc", "1.3", "1,2,3", "", "nan,1", "91,0", "0,181"])
+def test_near_rejects_bad_coordinates(monkeypatch, bad):
+    result = _run_near(monkeypatch, "--near", bad)
+
+    assert result.exit_code != 0
+    assert "--near" in result.output
+
+
+def test_distance_km_matches_known_values():
+    from sgtraffic.api import distance_km
+
+    assert distance_km(0, 0, 0, 0) == 0
+    assert distance_km(0, 0, 1, 0) == pytest.approx(111.2, abs=0.1)  # 1 deg of lat
+    assert distance_km(1.3, 103.8, 1.4, 103.9) == distance_km(1.4, 103.9, 1.3, 103.8)

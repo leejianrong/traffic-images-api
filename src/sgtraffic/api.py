@@ -25,6 +25,7 @@ Response shape (trimmed)::
 
 from __future__ import annotations
 
+import math
 import time
 from dataclasses import dataclass
 
@@ -175,6 +176,15 @@ def download_image(url: str, client: httpx.Client | None = None) -> bytes:
     finally:
         if owns_client:
             client.close()
+
+
+def distance_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    """Great-circle distance in kilometres (haversine, spherical Earth)."""
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dlat = p2 - p1
+    dlon = math.radians(lon2 - lon1)
+    a = math.sin(dlat / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dlon / 2) ** 2
+    return 2 * 6371.0088 * math.asin(math.sqrt(a))
 
 
 def suggest_alternatives(
