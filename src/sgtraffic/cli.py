@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import itertools
 import json
+import os
+import sys
 import time
 from pathlib import Path
 from typing import Annotated
@@ -310,6 +312,29 @@ def _save_png(small: Image.Image, path: Path) -> None:
         _fatal(f"Could not save {path}: {exc}")
 
 
+def _color_ok() -> bool:
+    """Whether the raster can be shown: a real terminal and no NO_COLOR.
+
+    The art is nothing but background colors, so with color off (or output
+    piped to a file) it would be a wall of escape codes or blank half-blocks.
+    """
+    return sys.stdout.isatty() and not os.environ.get("NO_COLOR")
+
+
+def _plain_summary(cam: Camera, cong: Congestion | None, saved: Path | None) -> str:
+    """One colorless line per frame, for pipes, logs and NO_COLOR."""
+    ts = cam.timestamp.replace("T", " ")[:19] or "unknown"
+    parts = [f"cam {cam.camera_id}", cam.name, f"{ts} SGT"]
+    if cong is not None:
+        counts = " ".join(
+            f"{label}:{cong.counts.get(cat, 0)}" for cat, label in _HUD_LABELS
+        )
+        parts.append(f"congestion {cong.score}% {cong.label} {counts}")
+    if saved is not None:
+        parts.append(f"saved {saved}")
+    return " | ".join(parts)
+
+
 def _draw(
     cam: Camera,
     image_bytes: bytes,
@@ -320,7 +345,21 @@ def _draw(
     segmenter: Segmenter | None = None,
     save: Path | None = None,
 ) -> None:
-    """Clear screen and paint one framed frame (raw ANSI, printed directly)."""
+    """Clear screen and paint one framed frame (raw ANSI, printed directly).
+
+    Without a color terminal (piped output, ``NO_COLOR``) the raster is skipped
+    and a single plain-text summary line is printed instead.
+    """
+    if not _color_ok():
+        cong = None
+        if detector is not None or segmenter is not None or save is not None:
+            small, cong = _analyze_buffer(
+                image_bytes, bits, detector=detector, segmenter=segmenter
+            )
+            if save is not None:
+                _save_png(small, save)
+        print(_plain_summary(cam, cong, save), flush=True)
+        return
     gauge = None
     if detector is not None or segmenter is not None or save is not None:
         small, cong = _analyze_buffer(

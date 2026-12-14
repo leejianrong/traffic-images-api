@@ -357,7 +357,10 @@ def test_view_save_writes_a_png_of_the_pixel_art_buffer(one_camera, tmp_path):
         assert img.size == (buf.width * cli._SAVE_SCALE, buf.height * cli._SAVE_SCALE)
 
 
-def test_view_save_matches_what_is_drawn_to_the_terminal(one_camera, tmp_path):
+def test_view_save_matches_what_is_drawn_to_the_terminal(
+    one_camera, tmp_path, monkeypatch
+):
+    monkeypatch.setattr(cli, "_color_ok", lambda: True)
     out = tmp_path / "frame.png"
 
     result = CliRunner().invoke(cli.app, ["view", "2701", "--save", str(out)])
@@ -444,3 +447,56 @@ def test_list_filter_narrows_the_table(monkeypatch):
     assert "2701" in result.output
     assert "4712" not in result.output
     assert "1 cameras live" in result.output
+
+
+# --------------------------------------------------------------------------- #
+# non-TTY / NO_COLOR
+# --------------------------------------------------------------------------- #
+def test_view_to_a_pipe_prints_one_plain_line_and_no_escapes(one_camera):
+    result = CliRunner().invoke(cli.app, ["view", "2701"])  # CliRunner is not a TTY
+
+    assert result.exit_code == 0
+    assert "\x1b" not in result.output
+    assert result.output.count("\n") == 1
+    assert "cam 2701" in result.output
+
+
+def test_view_still_saves_a_png_when_output_is_not_a_terminal(one_camera, tmp_path):
+    out = tmp_path / "f.png"
+
+    result = CliRunner().invoke(cli.app, ["view", "2701", "--save", str(out)])
+
+    assert out.exists()
+    assert f"saved {out}" in result.output
+
+
+def test_plain_summary_includes_the_congestion_score():
+    cong = Congestion(
+        score=42, label="MODERATE", vehicles=3, occupancy=0.2, counts={"car": 3}
+    )
+    line = cli._plain_summary(_list_cams()[0], cong, None)
+
+    assert "congestion 42% MODERATE car:3 bus:0 bike:0 ped:0" in line
+    assert "\x1b" not in line
+
+
+@pytest.mark.parametrize(
+    ("tty", "no_color", "expected"),
+    [(True, None, True), (True, "1", False), (False, None, False), (False, "1", False)],
+)
+def test_color_ok_needs_a_tty_and_no_no_color(monkeypatch, tty, no_color, expected):
+    monkeypatch.setattr(cli.sys.stdout, "isatty", lambda: tty, raising=False)
+    if no_color is None:
+        monkeypatch.delenv("NO_COLOR", raising=False)
+    else:
+        monkeypatch.setenv("NO_COLOR", no_color)
+
+    assert cli._color_ok() is expected
+
+
+def test_no_color_empty_string_does_not_disable_color(monkeypatch):
+    # no-color.org: only a non-empty value counts.
+    monkeypatch.setattr(cli.sys.stdout, "isatty", lambda: True, raising=False)
+    monkeypatch.setenv("NO_COLOR", "")
+
+    assert cli._color_ok() is True
