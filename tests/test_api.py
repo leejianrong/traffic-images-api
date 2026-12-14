@@ -354,6 +354,41 @@ def test_get_camera_raises_when_nothing_is_live():
         api.get_camera("2701", client)
 
 
+def test_get_camera_error_suggests_the_nearest_live_cameras():
+    body = payload(camera_entry("2701"), camera_entry("2705"), camera_entry("4712"))
+    with json_client(body) as client, pytest.raises(TrafficAPIError) as ei:
+        api.get_camera("2702", client)
+
+    msg = str(ei.value)
+    assert "'2702' is not currently available" in msg
+    assert "Live nearby:" in msg
+    assert msg.index("2701") < msg.index("2705")  # numerically closest first
+
+
+def test_get_camera_error_has_no_suggestions_when_nothing_is_live():
+    with json_client(payload()) as client, pytest.raises(TrafficAPIError) as ei:
+        api.get_camera("2701", client)
+
+    assert "Live nearby" not in str(ei.value)
+
+
+def test_suggest_alternatives_prefers_the_same_expressway():
+    cams = [Camera(c, "u", "t", 0.0, 0.0, 1, 1) for c in ("1001", "2701", "2706")]
+    # 2702 is closer in zone to 2701/2706 than 1001 regardless of list order.
+    got = api.suggest_alternatives(cams, "2702", limit=2)
+    assert [c.camera_id for c in got] == ["2701", "2706"]
+
+
+def test_suggest_alternatives_tolerates_a_non_numeric_id():
+    cams = [Camera("2701", "u", "t", 0.0, 0.0, 1, 1)]
+    assert [c.camera_id for c in api.suggest_alternatives(cams, "abc")] == ["2701"]
+
+
+def test_suggest_alternatives_respects_the_limit():
+    cams = [Camera(str(2700 + i), "u", "t", 0.0, 0.0, 1, 1) for i in range(10)]
+    assert len(api.suggest_alternatives(cams, "2705", limit=3)) == 3
+
+
 # --------------------------------------------------------------------------- #
 # Camera dataclass
 # --------------------------------------------------------------------------- #
