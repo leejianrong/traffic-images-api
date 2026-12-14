@@ -406,13 +406,23 @@ def _stream(
     segmenter: Segmenter | None = None,
 ) -> None:
     """Re-fetch + re-render on an interval until interrupted (Ctrl-C)."""
+    shown = False
     try:
         while True:
             # Re-fetch the camera each cycle so both the image URL and the
             # terminal size are re-evaluated -- resize the window mid-stream
             # and the next frame simply fits the new dimensions.
-            cam = api.get_camera(camera_id, client)
-            img = api.download_image(cam.image_url, client)
+            try:
+                cam = api.get_camera(camera_id, client)
+                img = api.download_image(cam.image_url, client)
+            except TrafficAPIError as exc:
+                # A hiccup after the first good frame shouldn't kill the
+                # monitor: keep the last frame on screen and try again.
+                if not shown:
+                    raise
+                console.print(f"[yellow]refresh failed, retrying:[/] {exc}")
+                time.sleep(interval)
+                continue
             _draw(
                 cam,
                 img,
@@ -421,6 +431,7 @@ def _stream(
                 detector=detector,
                 segmenter=segmenter,
             )
+            shown = True
             time.sleep(interval)
     except KeyboardInterrupt:
         console.print(

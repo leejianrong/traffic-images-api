@@ -12,7 +12,7 @@ from conftest import make_png
 from PIL import Image
 
 from sgtraffic import cli, render
-from sgtraffic.api import Camera
+from sgtraffic.api import Camera, TrafficAPIError
 from sgtraffic.congestion import Congestion
 from sgtraffic.detect import Detection
 
@@ -175,3 +175,46 @@ def test_demo_fails_before_downloading_a_model_when_no_camera_is_live(monkeypatc
         cli.demo(once=True)
 
     assert built == []
+
+
+def _stream_cam() -> Camera:
+    return Camera("2701", "https://x/y.jpg", "t", 1.0, 103.0, 10, 10)
+
+
+def test_stream_survives_a_failed_refresh_after_the_first_frame(monkeypatch):
+    results = iter([_stream_cam(), TrafficAPIError("blip"), _stream_cam()])
+
+    def get_camera(_id, _client):
+        item = next(results)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+    drawn: list[Camera] = []
+    sleeps: list[int] = []
+
+    def sleep(seconds: int) -> None:
+        sleeps.append(seconds)
+        if len(sleeps) == 3:  # end the loop the way a user would
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli.api, "get_camera", get_camera)
+    monkeypatch.setattr(cli.api, "download_image", lambda _u, _c: b"img")
+    monkeypatch.setattr(cli, "_draw", lambda c, _img, **_kw: drawn.append(c))
+    monkeypatch.setattr(cli.time, "sleep", sleep)
+
+    cli._stream("2701", 5, 4, None)  # type: ignore[arg-type]
+
+    assert len(drawn) == 2  # the failed cycle drew nothing, the loop carried on
+    assert sleeps == [5, 5, 5]
+
+
+def test_stream_still_fails_fast_when_the_first_frame_cannot_load(monkeypatch):
+    def get_camera(_id, _client):
+        raise TrafficAPIError("not live")
+
+    monkeypatch.setattr(cli.api, "get_camera", get_camera)
+    monkeypatch.setattr(cli.time, "sleep", lambda _s: pytest.fail("must not retry"))
+
+    with pytest.raises(TrafficAPIError):
+        cli._stream("2701", 5, 4, None)  # type: ignore[arg-type]
