@@ -494,9 +494,14 @@ def menu() -> None:
         if choice.strip().lower() in {"q", "quit", "exit"}:
             raise typer.Exit()
         try:
-            selected = cams[int(choice) - 1]
-        except (ValueError, IndexError):
+            number = int(choice)
+        except ValueError:
             _fatal(f"Invalid selection: {choice!r}")
+        # Range-check explicitly: cams[-1] is valid Python, so 0 and negative
+        # numbers would otherwise silently pick the last camera.
+        if not 1 <= number <= len(cams):
+            _fatal(f"Invalid selection: {choice!r}")
+        selected = cams[number - 1]
 
         live = typer.confirm(
             f"Stream '{selected.name}' live (refresh {REFRESH_DEFAULT}s)?", default=True
