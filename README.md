@@ -98,6 +98,7 @@ uv run sgtraffic view 2705 -d       # vehicle sprites + congestion score
 uv run sgtraffic view 2705 -d -s    # full de-make: tiles + sprites
 uv run sgtraffic view 2705 --save out.png   # also write the frame to a PNG
 uv run sgtraffic list --json        # camera list as JSON, for scripts
+uv run sgtraffic list -f woodlands   # filter by id, name or expressway
 ```
 
 `python -m sgtraffic` works too. Run `list` first if you want a real camera id,
