@@ -14,6 +14,7 @@ import json
 import os
 import sys
 import time
+from importlib import metadata
 from pathlib import Path
 from typing import Annotated
 
@@ -669,8 +670,31 @@ def menu() -> None:
 # --------------------------------------------------------------------------- #
 # Default: no subcommand -> launch the interactive menu.
 # --------------------------------------------------------------------------- #
+def _version_callback(value: bool) -> None:
+    if value:
+        # Installed metadata is the one source of truth (pyproject.toml); a
+        # hard-coded __version__ would be a second place to forget to bump.
+        try:
+            ver = metadata.version("sgtraffic")
+        except metadata.PackageNotFoundError:
+            ver = "unknown"
+        print(f"sgtraffic {ver}")
+        raise typer.Exit()
+
+
 @app.callback(invoke_without_command=True)
-def _default(ctx: typer.Context) -> None:
+def _default(
+    ctx: typer.Context,
+    version: Annotated[
+        bool,
+        typer.Option(
+            "--version",
+            help="Show the version and exit.",
+            callback=_version_callback,
+            is_eager=True,
+        ),
+    ] = False,
+) -> None:
     if ctx.invoked_subcommand is None:
         menu()
 

@@ -555,3 +555,35 @@ def test_plain_with_detect_includes_the_congestion_score(one_camera, monkeypatch
 
     assert result.exit_code == 0
     assert "congestion" in result.output
+
+
+# --------------------------------------------------------------------------- #
+# --version
+# --------------------------------------------------------------------------- #
+def test_version_prints_the_installed_package_version():
+    from importlib import metadata
+
+    result = CliRunner().invoke(cli.app, ["--version"])
+
+    assert result.exit_code == 0
+    assert result.output.strip() == f"sgtraffic {metadata.version('sgtraffic')}"
+
+
+def test_version_exits_before_running_the_menu(monkeypatch):
+    monkeypatch.setattr(cli, "menu", lambda: pytest.fail("menu must not run"))
+
+    result = CliRunner().invoke(cli.app, ["--version"])
+
+    assert result.exit_code == 0
+
+
+def test_version_falls_back_when_metadata_is_missing(monkeypatch):
+    def missing(_name):
+        raise cli.metadata.PackageNotFoundError
+
+    monkeypatch.setattr(cli.metadata, "version", missing)
+
+    result = CliRunner().invoke(cli.app, ["--version"])
+
+    assert result.exit_code == 0
+    assert result.output.strip() == "sgtraffic unknown"
