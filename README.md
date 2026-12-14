@@ -100,6 +100,7 @@ uv run sgtraffic view 2705 --save out.png   # also write the frame to a PNG
 uv run sgtraffic view 2705 -d -r 30 --plain # one text line per frame, for tmux/watch
 uv run sgtraffic list --json        # camera list as JSON, for scripts
 uv run sgtraffic list -f woodlands   # filter by id, name or expressway
+uv run sgtraffic list --near 1.35,103.82   # nearest cameras first, with km
 ```
 
 `python -m sgtraffic` works too. Run `list` first if you want a real camera id,

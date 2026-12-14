@@ -70,6 +70,23 @@ def _cameras(client: httpx.Client) -> list[Camera]:
 # --------------------------------------------------------------------------- #
 # `list`
 # --------------------------------------------------------------------------- #
+def _parse_latlon(text: str) -> tuple[float, float]:
+    """Parse ``"LAT,LON"`` into floats, or exit with a clear message."""
+    try:
+        lat_s, lon_s = text.split(",")
+        lat, lon = float(lat_s), float(lon_s)
+    except ValueError:
+        _fatal(f'--near expects "LAT,LON" such as 1.35,103.82, got {text!r}.')
+        raise
+    if not (-90.0 <= lat <= 90.0 and -180.0 <= lon <= 180.0):
+        _fatal(f"--near coordinates out of range: {text!r}.")
+    return lat, lon
+
+
+def _round_km(km: float | None) -> float | None:
+    return None if km is None else round(km, 2)
+
+
 @app.command("list")
 def list_cameras(
     as_json: Annotated[
@@ -84,8 +101,16 @@ def list_cameras(
             help="Only cameras whose id, name or expressway contains this text.",
         ),
     ] = None,
+    near: Annotated[
+        str | None,
+        typer.Option(
+            "--near",
+            help='Sort by distance from "LAT,LON" (e.g. 1.35,103.82) and show km.',
+        ),
+    ] = None,
 ) -> None:
     """List every live camera, grouped by expressway."""
+    origin = _parse_latlon(near) if near is not None else None
     with _client() as client:
         cams = _cameras(client)
 
@@ -96,6 +121,22 @@ def list_cameras(
             for c in cams
             if needle in f"{c.camera_id} {c.name} {c.expressway}".lower()
         ]
+
+    # Distance per camera id; cameras the API gave no coordinates for (0,0)
+    # have no meaningful distance and sort last.
+    dist: dict[str, float | None] = {}
+    if origin is not None:
+        for c in cams:
+            has_pos = (c.latitude, c.longitude) != (0.0, 0.0)
+            dist[c.camera_id] = (
+                api.distance_km(origin[0], origin[1], c.latitude, c.longitude)
+                if has_pos
+                else None
+            )
+        cams = sorted(
+            cams,
+            key=lambda c: (dist[c.camera_id] is None, dist[c.camera_id] or 0.0),
+        )
 
     if as_json:
         # Plain print, not Rich: no wrapping, markup or color codes in the output.
@@ -108,6 +149,11 @@ def list_cameras(
                         "expressway": cam.expressway,
                         "latitude": cam.latitude,
                         "longitude": cam.longitude,
+                        **(
+                            {"distance_km": _round_km(dist[cam.camera_id])}
+                            if origin is not None
+                            else {}
+                        ),
                     }
                     for cam in cams
                 ],
@@ -129,10 +175,21 @@ def list_cameras(
     table.add_column("ID", style="bold yellow", justify="right")
     table.add_column("Expressway", style="magenta")
     table.add_column("Location", style="white")
-
-    for expressway, group in itertools.groupby(cams, key=lambda c: c.expressway):
-        for i, cam in enumerate(group):
-            table.add_row(cam.camera_id, expressway if i == 0 else "", cam.name)
+    if origin is not None:
+        table.add_column("Km", style="green", justify="right")
+        # Distance order, not expressway order: repeat the expressway per row.
+        for cam in cams:
+            km = _round_km(dist[cam.camera_id])
+            table.add_row(
+                cam.camera_id,
+                cam.expressway,
+                cam.name,
+                "-" if km is None else f"{km:.1f}",
+            )
+    else:
+        for expressway, group in itertools.groupby(cams, key=lambda c: c.expressway):
+            for i, cam in enumerate(group):
+                table.add_row(cam.camera_id, expressway if i == 0 else "", cam.name)
     console.print(table)
     console.print(
         f"[dim]{len(cams)} cameras live. "
