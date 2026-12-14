@@ -249,3 +249,83 @@ def test_stream_still_fails_fast_when_the_first_frame_cannot_load(monkeypatch):
 
     with pytest.raises(TrafficAPIError):
         cli._stream("2701", 5, 4, None)  # type: ignore[arg-type]
+
+
+# --------------------------------------------------------------------------- #
+# menu + view routing (driven by CliRunner input; no network, no real drawing)
+# --------------------------------------------------------------------------- #
+@pytest.fixture
+def menu_env(monkeypatch):
+    """Two live cameras; records what the menu streams or draws."""
+    calls: dict[str, list] = {"stream": [], "draw": []}
+    monkeypatch.setattr(cli.api, "fetch_cameras", lambda _client: _list_cams())
+    monkeypatch.setattr(cli.api, "download_image", lambda _u, _c: b"img")
+    monkeypatch.setattr(
+        cli, "_stream", lambda cam_id, interval, **kw: calls["stream"].append(cam_id)
+    )
+    monkeypatch.setattr(
+        cli, "_draw", lambda cam, _img, **_kw: calls["draw"].append(cam.camera_id)
+    )
+    return calls
+
+
+@pytest.mark.parametrize("answer", ["q", "QUIT", " exit "])
+def test_menu_quits_cleanly(menu_env, answer):
+    result = CliRunner().invoke(cli.app, ["menu"], input=f"{answer}\n")
+
+    assert result.exit_code == 0
+    assert menu_env == {"stream": [], "draw": []}
+
+
+@pytest.mark.parametrize("answer", ["0", "3", "abc", "-1"])
+def test_menu_rejects_an_invalid_selection(menu_env, answer):
+    result = CliRunner().invoke(cli.app, ["menu"], input=f"{answer}\n")
+
+    assert result.exit_code != 0
+    assert "Invalid selection" in result.output
+    assert menu_env == {"stream": [], "draw": []}
+
+
+def test_menu_streams_the_chosen_camera_live(menu_env):
+    result = CliRunner().invoke(cli.app, ["menu"], input="2\ny\n")
+
+    assert result.exit_code == 0
+    assert menu_env["stream"] == ["4712"]
+    assert menu_env["draw"] == []
+
+
+def test_menu_draws_a_single_frame_when_not_streaming(menu_env):
+    result = CliRunner().invoke(cli.app, ["menu"], input="1\nn\n")
+
+    assert result.exit_code == 0
+    assert menu_env["draw"] == ["2701"]
+    assert menu_env["stream"] == []
+
+
+def test_menu_exits_nonzero_when_the_api_fails_mid_run(menu_env, monkeypatch):
+    def boom(_interval, _cam_id, **_kw):
+        raise TrafficAPIError("gone")
+
+    monkeypatch.setattr(cli, "_stream", boom)
+
+    result = CliRunner().invoke(cli.app, ["menu"], input="1\ny\n")
+
+    assert result.exit_code != 0
+
+
+def test_view_with_refresh_streams_and_once_overrides_it(monkeypatch):
+    streamed: list[int] = []
+    drawn: list[str] = []
+    cam = _list_cams()[0]
+    monkeypatch.setattr(cli.api, "get_camera", lambda _id, _c: cam)
+    monkeypatch.setattr(cli.api, "download_image", lambda _u, _c: b"img")
+    monkeypatch.setattr(
+        cli, "_stream", lambda _id, interval, *_a, **_k: streamed.append(interval)
+    )
+    monkeypatch.setattr(cli, "_draw", lambda c, _img, **_kw: drawn.append(c.camera_id))
+
+    CliRunner().invoke(cli.app, ["view", "2701", "-r", "20"])
+    assert streamed == [20] and drawn == []
+
+    CliRunner().invoke(cli.app, ["view", "2701", "-r", "20", "--once"])
+    assert streamed == [20] and drawn == ["2701"]  # --once drew one frame instead
