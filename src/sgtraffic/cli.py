@@ -344,13 +344,14 @@ def _draw(
     detector: Detector | None = None,
     segmenter: Segmenter | None = None,
     save: Path | None = None,
+    plain: bool = False,
 ) -> None:
     """Clear screen and paint one framed frame (raw ANSI, printed directly).
 
     Without a color terminal (piped output, ``NO_COLOR``) the raster is skipped
     and a single plain-text summary line is printed instead.
     """
-    if not _color_ok():
+    if plain or not _color_ok():
         cong = None
         if detector is not None or segmenter is not None or save is not None:
             small, cong = _analyze_buffer(
@@ -448,6 +449,14 @@ def view(
             dir_okay=False,
         ),
     ] = None,
+    plain: Annotated[
+        bool,
+        typer.Option(
+            "--plain",
+            help="Print one plain-text line per frame instead of the art "
+            "(for scripts, tmux, watch). Automatic when piped or NO_COLOR is set.",
+        ),
+    ] = False,
 ) -> None:
     """Render a camera snapshot. Use --refresh N to stream it like a monitor.
 
@@ -462,7 +471,7 @@ def view(
     with _client() as client:
         try:
             if interval:
-                _stream(camera_id, interval, bits, client, detector, segmenter)
+                _stream(camera_id, interval, bits, client, detector, segmenter, plain)
             else:
                 cam = api.get_camera(camera_id, client)
                 img = api.download_image(cam.image_url, client)
@@ -474,6 +483,7 @@ def view(
                     detector=detector,
                     segmenter=segmenter,
                     save=save,
+                    plain=plain,
                 )
         except TrafficAPIError as exc:
             _fatal(str(exc))
@@ -535,6 +545,7 @@ def _stream(
     client: httpx.Client,
     detector: Detector | None = None,
     segmenter: Segmenter | None = None,
+    plain: bool = False,
 ) -> None:
     """Re-fetch + re-render on an interval until interrupted (Ctrl-C)."""
     shown = False
@@ -561,6 +572,7 @@ def _stream(
                 refresh=interval,
                 detector=detector,
                 segmenter=segmenter,
+                plain=plain,
             )
             shown = True
             time.sleep(interval)
