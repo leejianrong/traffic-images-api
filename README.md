@@ -177,6 +177,32 @@ against our digest, since you deliberately asked for different weights. To
 export one yourself: `YOLO("yolov8n.pt").export(format="onnx")` in a throwaway
 environment with `ultralytics` installed.
 
+## Troubleshooting
+
+**The picture is garbled, banded or monochrome.** Your terminal isn't doing
+TrueColor. `echo $COLORTERM` should print `truecolor` (or `24bit`). Most modern
+terminals support it; try setting `COLORTERM=truecolor` if yours does but doesn't
+say so.
+
+**"No cameras are currently live."** The API only returns cameras that are
+live this minute, and the count swings between a handful and about ninety.
+Wait a minute and run `uv run sgtraffic list` again, or use `demo`, which picks
+whatever is live. A camera id that worked earlier may simply be offline now.
+
+**A request failed mid-run.** Transient errors (timeouts, 429, 5xx) are retried
+a few times with backoff. In a live monitor (`view -r`) a failed refresh keeps
+the last frame and tries again on the next cycle.
+
+**`--detect` or `--segment` can't download a model.** The host may be blocked or
+a mirror may be down. Download the `.onnx` file by other means and pass it with
+`--model` / `--seg-model`, or set `SGTRAFFIC_MODEL_URL` /
+`SGTRAFFIC_SEG_MODEL_URL` to a source you can reach (see above). An error that
+says `Integrity check FAILED` is different: the file served didn't match the
+pinned digest, so nothing was executed. Report it rather than working around it.
+
+**Sprites look like smudges.** Give it more columns and pick a camera with close
+traffic. See "Seeing the sprites at a decent size" above.
+
 ## How the image engine works
 
 Each terminal cell renders two vertical pixels using the lower-half-block glyph
