@@ -500,3 +500,58 @@ def test_no_color_empty_string_does_not_disable_color(monkeypatch):
     monkeypatch.setenv("NO_COLOR", "")
 
     assert cli._color_ok() is True
+
+
+# --------------------------------------------------------------------------- #
+# view --plain
+# --------------------------------------------------------------------------- #
+def test_plain_forces_the_text_line_even_on_a_color_terminal(one_camera, monkeypatch):
+    monkeypatch.setattr(cli, "_color_ok", lambda: True)
+
+    result = CliRunner().invoke(cli.app, ["view", "2701", "--plain"])
+
+    assert result.exit_code == 0
+    assert "\x1b" not in result.output
+    assert result.output.count("\n") == 1
+
+
+def test_a_color_terminal_without_plain_still_gets_the_art(one_camera, monkeypatch):
+    monkeypatch.setattr(cli, "_color_ok", lambda: True)
+
+    result = CliRunner().invoke(cli.app, ["view", "2701"])
+
+    assert "\x1b[48;2;" in result.output
+
+
+def test_plain_stream_prints_a_line_per_refresh_without_clearing(monkeypatch):
+    cam = _list_cams()[0]
+    monkeypatch.setattr(cli, "_color_ok", lambda: True)
+    monkeypatch.setattr(cli.api, "get_camera", lambda _id, _c: cam)
+    monkeypatch.setattr(cli.api, "download_image", lambda _u, _c: b"img")
+    cleared: list[bool] = []
+    monkeypatch.setattr(cli.console, "clear", lambda: cleared.append(True))
+    sleeps: list[int] = []
+
+    def sleep(seconds: int) -> None:
+        sleeps.append(seconds)
+        if len(sleeps) == 2:
+            raise KeyboardInterrupt
+
+    monkeypatch.setattr(cli.time, "sleep", sleep)
+    out = io.StringIO()
+    monkeypatch.setattr(cli.sys, "stdout", out)
+
+    cli._stream("2701", 5, 4, None, plain=True)  # type: ignore[arg-type]
+
+    lines = [ln for ln in out.getvalue().splitlines() if ln.startswith("cam 2701")]
+    assert len(lines) == 2
+    assert cleared == []
+
+
+def test_plain_with_detect_includes_the_congestion_score(one_camera, monkeypatch):
+    monkeypatch.setattr(cli, "_build_detector", lambda _m, _c: _FakeDetector([]))
+
+    result = CliRunner().invoke(cli.app, ["view", "2701", "-d", "--plain"])
+
+    assert result.exit_code == 0
+    assert "congestion" in result.output
