@@ -204,6 +204,10 @@ a mirror may be down. Download the `.onnx` file by other means and pass it with
 says `Integrity check FAILED` is different: the file served didn't match the
 pinned digest, so nothing was executed. Report it rather than working around it.
 
+**The frame says STALE.** The API was unreachable, so `view` redrew the last good
+frame for that camera (kept in `~/.cache/sgtraffic/frames/`, offered for up to
+10 minutes). A camera that isn't live never falls back to a cached frame.
+
 **Output is one plain line instead of a picture.** That is deliberate when stdout
 isn't a terminal (piped, redirected) or `NO_COLOR` is set: the art is all color,
 so it would just be escape codes. Run it in a terminal, or add `--save out.png`
