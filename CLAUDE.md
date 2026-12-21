@@ -35,6 +35,9 @@ Data flows one way: `api` fetches → `cli` orchestrates → `render` converts.
 | `src/sgtraffic/congestion.py` | Pure: `Detection`s → 0–100 congestion score (count + occupancy). |
 | `src/sgtraffic/segment.py` | Optional CV: SegFormer (Cityscapes) via ONNX Runtime → per-pixel background class map. Pure math (preprocess/postprocess) split from the runtime. All errors → `SegmentationError`. Reuses `detect`'s pinned-and-checksummed download (`download_first` / `verify_cached`). |
 | `src/sgtraffic/tiles.py` | Code-defined tileable background textures (char grid + palette, no binary assets), painted over segmented regions. |
+| `src/sgtraffic/framecache.py` | Last-good-frame cache (10 min max age) so `view`/`demo` survive a brief API outage. |
+| `src/sgtraffic/scene.py`, `scenes/` | Static, code-defined pixel-art camera scenes (char grid + palette + lane paths + mandatory data-source attribution). Authored once offline, committed as data, never regenerated at runtime. |
+| `src/sgtraffic/authoring.py` | Offline helpers for scene authoring only (median plate, scoring, review PNG). Driven by `scripts/collect_frames.py`, `make_plate.py`, `score_scene.py`. |
 | `src/sgtraffic/cli.py` | Typer commands (`list`/`view`/`demo`/`menu`), interactive menu, auto-refresh loop. |
 
 ### The `--detect` pipeline (opt-in, off by default)
@@ -67,8 +70,8 @@ uv run pytest                              # offline tests (no model/network)
 ```
 
 **Two test layers, split by cost.** `uv run pytest` runs only the fast layer:
-`tests/*.py`, synthetic fixtures, no model and no network, ~150 tests in under a
-second. That is what the pre-push hook and the required CI jobs run, and it must
+`tests/*.py`, synthetic fixtures, no model and no network, 300+ tests in a few
+seconds. That is what the pre-push hook and the required CI jobs run, and it must
 stay that way. See [ADR 0003](docs/adr/0003-two-test-layers.md) for why the fast
 layer must never touch infra.
 
