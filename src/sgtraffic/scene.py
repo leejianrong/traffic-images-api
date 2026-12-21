@@ -43,6 +43,7 @@ class Lane:
     name: str
     points: tuple[LanePoint, ...]
     toward_camera: bool
+    destination: str = ""  # where the road leads, as signed in the scene
 
     def length(self) -> float:
         return sum(
