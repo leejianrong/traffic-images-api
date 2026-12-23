@@ -16,4 +16,12 @@ uv run pytest                           # offline tests
 | `SGT_POLL_INTERVAL` | `60` | seconds between passes; a camera is processed only when its frame timestamp is new |
 | `SGT_HOST` / `SGT_PORT` | `127.0.0.1` / `8000` | bind address |
 
-Endpoints so far: `GET /healthz`, `GET /api/cameras/{id}/latest`. Data © Land Transport Authority via Data.gov.sg, under the [Singapore Open Data Licence v1.0](https://data.gov.sg/open-data-licence); any page showing it must carry that attribution.
+| Endpoint | Returns |
+|---|---|
+| `GET /healthz` | liveness |
+| `GET /api/cameras` | cameras with data: name, expressway, whether a scene exists, newest vehicles and congestion |
+| `GET /api/cameras/{id}/latest` | newest frame with per-lane counts and each lane's destination |
+| `GET /api/cameras/{id}/history?from&to&bucket=frame\|hour\|day` | counts over a window (default last 24 h; UTC buckets; frame-level limited to 7 days) |
+| `GET /api/stream` | server-sent events, one `frame` per newly stored frame; resumes from `Last-Event-ID`; at most 100 clients |
+
+Every JSON response carries an `attribution` string. CORS allows any origin for these read-only endpoints. Data © Land Transport Authority via Data.gov.sg, under the [Singapore Open Data Licence v1.0](https://data.gov.sg/open-data-licence); any page showing it must carry that attribution.
