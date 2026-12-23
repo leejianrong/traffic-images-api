@@ -56,6 +56,31 @@ jobs:
       - name: pytest
         run: uv run pytest -q
 
+  # The FastAPI server (server/) is its own uv project that depends on sgtraffic.
+  # Not a required check yet; same pinned tools as the main jobs.
+  server:
+    name: server (lint, types, tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v7
+        with:
+          version: "0.8.17"
+          enable-cache: true
+      - name: install (frozen)
+        run: uv sync --frozen
+      - name: ruff (lint)
+        run: uvx ruff@0.16.1 check .
+      - name: ruff (format)
+        run: uvx ruff@0.16.1 format --check .
+      - name: ty (type-check)
+        run: uvx ty@0.0.65 check src --python .venv
+      - name: pytest
+        run: uv run pytest -q
+
   # Per-module coverage of the offline suite, written to the job summary.
   #
   # ADVISORY, NOT A GATE: no threshold, and continue-on-error so a coverage

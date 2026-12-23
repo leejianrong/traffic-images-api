@@ -38,6 +38,7 @@ Data flows one way: `api` fetches → `cli` orchestrates → `render` converts.
 | `src/sgtraffic/framecache.py` | Last-good-frame cache (10 min max age) so `view`/`demo` survive a brief API outage. |
 | `src/sgtraffic/scene.py`, `scenes/` | Static, code-defined pixel-art camera scenes (char grid + palette + lane paths + mandatory data-source attribution). Authored once offline, committed as data, never regenerated at runtime. |
 | `src/sgtraffic/authoring.py` | Offline helpers for scene authoring only (median plate, scoring, review PNG). Driven by `scripts/collect_frames.py`, `make_plate.py`, `score_scene.py`. |
+| `server/` | Separate uv project (`sgtraffic_server`): FastAPI app, camera poller (counts vehicles per scene lane for each new frame, stores counts only), SQLite. Depends on `sgtraffic`. Own CI job; run its checks from inside `server/`. |
 | `src/sgtraffic/cli.py` | Typer commands (`list`/`view`/`demo`/`menu`), interactive menu, auto-refresh loop. |
 
 ### The `--detect` pipeline (opt-in, off by default)
