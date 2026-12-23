@@ -1,0 +1,26 @@
+[project]
+name = "sgtraffic-server"
+version = "0.1.0"
+description = "Polls Singapore traffic cameras, counts vehicles per lane, and serves the history."
+requires-python = ">=3.12"
+dependencies = [
+    "sgtraffic",
+    "fastapi>=0.115",
+    "uvicorn>=0.32",
+]
+
+[project.scripts]
+sgtraffic-server = "sgtraffic_server.__main__:main"
+
+[tool.uv.sources]
+sgtraffic = { path = "..", editable = true }
+
+[build-system]
+requires = ["uv_build>=0.12.0,<0.13.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = ["pytest>=9.1.1", "httpx>=0.28.1"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
