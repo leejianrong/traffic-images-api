@@ -4,7 +4,7 @@
 
 OFFLINE AUTHORING TOOL. The view is *composed*: assets (trees, hedge, guardrail,
 signs, buildings) are stamped back to front at a perspective scale, roads are
-flat fills with paint, and direction labels are pixel text. Positions were
+flat fills with paint, and direction names live in the lane data, not in the pixels. Positions were
 read off the camera's median plate (960x540 px; ``CELL`` plate px per grid
 cell), but nothing is copied from it. No vehicles, people or plates.
 """
@@ -14,18 +14,17 @@ from __future__ import annotations
 import numpy as np
 from PIL import Image, ImageDraw
 
-from sgtraffic import assets, pixelfont, scenekit
+from sgtraffic import assets, scenekit
 
 W, H = 120, 68
 CELL = 8.0
 HORIZON = 17.0  # grid row where the road meets the far trees
 PAL = scenekit.PALETTE
 POOL = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-YELLOW, BLACK = (250, 228, 40), (8, 8, 8)
 
 ATTRIBUTION = (
-    "Contains information from Traffic Images accessed on 2026-12-15 from "
-    "Data.gov.sg which is made available under the terms of the Singapore Open "
+    "Contains information from Traffic Images (Land Transport Authority) accessed on "
+    "2026-12-15 from Data.gov.sg which is made available under the terms of the Singapore Open "
     "Data Licence version 1.0 https://data.gov.sg/open-data-licence"
 )
 
@@ -288,11 +287,7 @@ def build() -> Image.Image:
     s.put("sign_warning", 310, 290, s=0.9)
     s.put("lamp", 330, 330, s=1.3)
 
-    # Direction labels: pale text on dark plates, the same words the road signs carry.
-    pixelfont.label(
-        s.img, 3, 41, ["WOODLANDS", "CHECKPOINT"], YELLOW, BLACK, arrow=True
-    )
-    pixelfont.label(s.img, 3, 55, ["WOODLANDS", "AVE 3"], YELLOW, BLACK, arrow=True)
+    # Direction names are data (Lane.destination), drawn as text by each target.
     return s.img
 
 
