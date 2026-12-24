@@ -1,0 +1,14 @@
+:root {
+  --bg: #12151c;
+  --fg: #e6e9ef;
+  --dim: #8b93a5;
+  --edge: #2b3142;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 16px/1.5 system-ui, sans-serif;
+}
