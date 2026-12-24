@@ -1,0 +1,317 @@
+{
+ "camera_id": "2704",
+ "title": "BKE, Woodlands flyover",
+ "width": 120,
+ "height": 68,
+ "palette": {
+  "a": "#1c805c",
+  "b": "#223624",
+  "c": "#248caa",
+  "d": "#34522e",
+  "e": "#3a2e28",
+  "f": "#4a703a",
+  "g": "#545058",
+  "h": "#5c4a3c",
+  "i": "#5e4e3e",
+  "j": "#688e48",
+  "k": "#6a666e",
+  "l": "#6e747a",
+  "m": "#6e8caa",
+  "n": "#7a7a80",
+  "o": "#7a7c80",
+  "p": "#7c6850",
+  "q": "#7e6650",
+  "r": "#84808a",
+  "s": "#92ae5e",
+  "t": "#98b6d0",
+  "u": "#a2a2aa",
+  "v": "#a4acb0",
+  "w": "#ac3a2a",
+  "x": "#c8d6e6",
+  "y": "#d8d4d0",
+  "z": "#e85c3c",
+  "A": "#e8eef6",
+  "B": "#ecece6",
+  "C": "#f4f4f0"
+ },
+ "rows": [
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAbddffffffbdddffffffddbbbddddbbbdddffffbbdbbbdddjjdddbbbj",
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAbddffjjjjbddfffjjjjjjbddfffffbdddfffjjjjbbdddfefjjehhjjjjj",
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAbdffjjssjbdffjjjssjbbddffjjjbbdfffjjjsssbddfffjejssehhjjsss",
+  "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAbdffjjsjjbdffjjjsjjjbbddffjjjbbdfffjjjsbbdfffjjjehhjhqqjjjjj",
+  "AAAAAAAAAAAbbddddddbbAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAbdfjjjjsjbdfjjjjjsjbddffjjssbddfffjjssjbbdfffjjjjeehhqqjjjjj",
+  "ddddddddbdddffffffffddbbxxxxxxxxxxxxnnnnnnnnnxxxxxxxnnnnnnnnbdffjjjjjbdfjjjjjsbdfffjjsjjbddfjjjjjjsbbdffjjjjjeehhqqjjjss",
+  "bbddddddbbddffffffffddbbddddddddxxxxyyyyyyyuuxxxxxxxyyyyyyyuubdffjjjfbdffjjjjjbdffjjjjssbddfffjjjjjbbdffjjjjjeehhjjjjjss",
+  "dffffffffddbbjjjjjjjffdddbddddddddxxymmymyyuuxxxxxxxymmymyyuddbddffffdbdffjjjjbdfffjjjjjbddfffjjjjjbbdfffjjjjjjhhjjjjjjj",
+  "dffffffffddbbssjjsssjjfffdbbddddbbdxymmymyyuuxxxxxxxymmymyyddddbbddddbdbddfffffbddffjjjjfbbdfffjjjjffbddfffjjjjhhjjjjjjj",
+  "fjjjjjjjjffdddbjjjjjsjjjffddbffffddbbyyyyyyunnnnnnnxyyyyyyyddddddbbdddddbbdddddbddffjjjjfjjbdddffffffbddfffjjjjhhjjjjjjj",
+  "jsssjjsssjjfffdbbjjsjjjjjfddbffffddbbddymyyumtmttmuxymmymydddddddddeddehddbbbdddbbddfffffdfbdddffffffdbbdddffffehddfffff",
+  "sjjjjjjjjsjjjffddbjsjjjjjfddbjjjjffdddbdmyyutmtmmtuxymmymydddddddddehdhqdddddeddehbbdddddbddbbbddddddbddbbbddddehbbddddd",
+  "jsjjjjjjsjjjjjfddbjjjjjjjfddbjsssjjfffdbbdyumtmttmuxymmymyddddddddddehhqdddddehdhqddbbddddddddbbbbddddddbbbddddehbbddddd",
+  "jsjjjjjjsjjjjjfddbjjfjjjjfddjjjjjsjjjffccccccccccmunymmymyddddddddddehhdddddddehhqddddeeddehddddddedddehhddbbbdehddddddd",
+  "jjjjjjjjjjjjjjfddbffffffddjjjjjjsjjjjjfcCCCCCCccctuyyyyyyddddddddddddhhdddddddehhdddddeehdhqddddddedddehhddbbbdddddddddd",
+  "jjffbbbddddddbbbdfffffffddjjjjjjsjjjjjfcCCCCCCcccmuyymmymdddddcccccccccccdddddehhdddddeehdhqddddddehhdhqqdddddeedddeehdd",
+  "ffbdddffffffffdddbddbbddddddbbjjjjjjjjfccccccccccbumymmymdddddcCCCCCCCcccddddddhhdddddddehhqdddddddeehhqqdddddeehddhhqdd",
+  "ffbdddffffffffdddbdddffffffffddbbfjjjjfcCCCccccccbddddddddddddcccccccccccddddddhhdddddddehhddddddddeehhqqdddddeehddhhqdd",
+  "dddfffjjjjjjjjfffbdddffffffffddbbffffddjjsoojjffddbBrrrrdrBrddcCCCCCCccccddddddehddddddddhhddddddddeehhdddddddddehhhhqdd",
+  "fffjjjsssjjsssjbddfffjjjjjjjjffdddbffddjjjoosjjfffdbrrrrrrrBlrcCCCCcccccckdddddehddddddddhhddddddddddhhdddddddddehhhhddd",
+  "fffjjjsssjjssbbdffjjjsssjjsssjjfffdbaaaaaaaaaaajffdbrrrrrrrrBpcccccccccccbkkkkkehkkkkkkddehddddddddddhhdddddddddehhhhddd",
+  "ffjjssjjjjjjbddffjjjsjjjjjjjjsjjjffdaaaaaaaaaaajffdbrrrrrrrrrBpprroorrdjjbfjfkkkkkkkkkkkkehddddddddddhhddddddddddhhhhddd",
+  "jjjjjjsjjjjjbddfjjjjjsjjjjjjsjjjjjfdaCCCCCjCCjajffdrrrrrrrrrrrBpppoorrkekfjjjdkkkkkkkkkkkehkkkkddddddehddddddddddhhhhddd",
+  "ffjjjjjjjjjjbddfjjjjjsjjjjjjsjjjjjfdaaaCCaaaaaajffdrrrrrrrrrrrBppppprrkkkkbkbkBBBkkkkkkkkehkkkkkkkdddehddddddddddhhhhddd",
+  "ffjjjjjjjjjjbddffjjjjjjjjjjjjjjjjjfdaaaCCaaaaaadddBrrrrrrrrrrrrBppppprkkkkkhdfffdbBBkkkkkkkkkkkkkkkkkehddddddddddeehhddd",
+  "fffjjjjffjjjjbbdffjjjjffjjjjjfjjjjfdaaaaaaaaaaabrrBrrrrrrrrrrrrrBppppppkkkbfjsjsjfdkBBBkkkkkkkkkkkkkkehkdddddddddeehhddd",
+  "dddffffffdfffffbddffffffdffffffffddbddddodddbbdrrrBrrrrrrrkBkrrrrBpppppppkdjjsjjjjfbbdddbBkkkkkkkkkkkkkkkkkkdddddeehhddd",
+  "dddffffffdfffffbddffffffdffffffffdddooddehddbdddbdBrrkBkrrrrrrrrrrBpppppppbfjjjjbddfjjjjjfddBkkkkkkkkkkkkkkkkkkddeehhddd",
+  "bbbddddddbddddddbbddddddbddddddddbddeooooqddfsjjsfrrrrrrrrrrrrrrrrrBpppppppbddbddffjssjbbdddbbBBkkkkkkkkkkkkkkkkkeehhddd",
+  "dddbbbddddddddbbbdbbbddddddddbbdddddeooooqddddrrrBrrrrrrrrrrrrrrrrrrBppppppppekbffjjjbddfffffddbBBBkkkkkkkkkkkkkkkkkkkdd",
+  "ddddehedddehhddddddddedddehhehddddddwzoozwddddrrrBrrrrrrrrrrrrrrrrrrrllllllllphbfjjbddffjjjjjffddbkBBBkkkkkkkkkkkkkkkkkk",
+  "ddddehedddehhddddddddedddehhehddddddddoohddddrrrrBrrrrrrrrrrrrrrrrrrrBdplppppphpdfbdffjjssjssjjffdbkkkBBBkkkkkkkkkkkkkkk",
+  "ddddddehhdhqqddddddddehhdhqqehddddddddoohddddfdbfBrrrrrrrrrrrrrrrrrrrrBddpppppepbbdffjjsjjjjjsjjffdbkkkkkBBBkkkkkkkkkkkk",
+  "dddddddeehhqqddddddgggeehhqqehddddddddoohdfjfjfjjdkkkkkkkkkkkkkkkkkkkkkBddppppeppbdfjjjjsjjjsjjjjfdbkkkkkkkkBBBkkkkkkkkk",
+  "dddddddeehhqqddgggggggeehhdddddddbddddoohdfjfdfjfdkkkkkkkBBkkkkkkBBkkkkkBddpvvvvvbdffjjjjjjjjjjjjfdbkkkkkkkkkkkBBkkkkkkk",
+  "dddddddeehhdddggggggddddhhddddddbfjdffoohdddkkkkkBkkkkkkkkkkkkkkkkkkkkkkkBdddlppbfbdffjjjfjjjfjjjbbbddddddbbbkkkkBBBkkkk",
+  "dddddddddhhddggggggdddddhhdddddddfjjjjoohddddkkbkBkkkkkkkkkkkkkkkkkkkkkkkkBddlppdffbddffffdfffbdddffffffffffdddbkkkkBBBk",
+  "dddddddddhhdggggggddddddhhdddddddfjjddoohddffddfjdkkkkkkkkkkkkkkkkkkkkkkkkkBBdddppppbbddddbdddbdddffffffffffdddbkkkkkkkB",
+  "dddddddddhhgggggggddddddehdddddddbddddoojjjjjfjjfdkkkkkkkkkkkkkkkkkkkkkkkkkkkBdddppppphieppbbddfffjjjjjjjjjjfffdddbkkkkk",
+  "dddddddddehggggggdddddddehdddbfdbdfdbboofjjddfjjddkkkkkkkkkkkkkkkkkkkkkkkkkkkkBdddvvvvhvehdbbddfffjjjjjjjjjjfffdddbkkkkk",
+  "ddddddddgehgggkkkkkkkdddehdddfjjjfjffoooofffkkkkkkBkkkkkkkkkkkkkkkkkkkkkkkkkkkkBdddddphppbbddffjjjsssjjjjsssjjjfffdbkkkk",
+  "dddddddggehgggkkkBBkkdddehdddfjsjjfjjsjfdbddkkkdkkBkkkkkkkkkkkkkkkkkkkkkkkkkkkkkBBddddppbddfffjjjsjjjjjjjjjjsjjjfffdbbkk",
+  "ddddddgggehgggkkkkkkkdddddddddfjjfdffjjdddffdbbfdkBkkkkkkkkkkBBkkkkkkkkkkBBkkkkkkkBdddddbddffjjjjjssjjjjjjssjjjjjjfdbbkk",
+  "dddddggggggggggdddddddddddbdddbddddfbdfjjfjjffjjfdBkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkBddddbddffjjjjjssjjjjjjssjjjjjjfdbbkB",
+  "dddddggggggggggddddddddddbdfdbdffdbbdfdjjjffjjsjfdBkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkBBddbddfffjjjjjjjjjjjjjjjjjjjjfdbbkB",
+  "ddddggggggggggddddddddddbdffjddffjddffjdddddffbdddBkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkBddbbddffjjjjjfjjjjjjjfjjjjjfdvvvv",
+  "dddgggggggggggdddddddddddffjjjfjjffjjjfdfffdbbdfdkBkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkBdbbddffjjjjjfjjjjjjjfjjjjjfdllll",
+  "ddgggggggggggddddddddddddfjjsjjffjjsjjfdfffjddffjdBkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkBBdbbddffffffddfffffffffdddklkkk",
+  "ddgggggggggggddddddddbbdddbdddfddbddjfddjjjffjjjfdBkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkBddbbddddddbbdddddddddbbvvvvvv",
+  "dggggggkkkkkkkkkddddbddfdbdfffdbbdffdsbddffjjbdjfdBkkkkkkkkkkkkkBBBBkkkkkkkkkkkBBBBkkkkkkkkBdbbddddddbbdddddddddbbllllll",
+  "gggggggkkkBBBBkkdddbdfffjddfffjddfffjddffdbbbdfdddkBkkkkkkkkkkkkBBBBkkkkkkkkkkkBBBBkkkkkkkkkBddbbbdddplpbdddbbbjdikkkklk",
+  "gggggggkkkBBBBkkddddfffjjjfjjjffjjjjfddffdbbbdfddkkBkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkBBbbbddddlpbdddbbbjdiipkklk",
+  "gggggggkkkBBBBkkddddfffjjjfjjjffjjjjfddffjdddffjjdkBkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkBddeedvveehfjjjjfdvvbdddb",
+  "gggggggkkkkkkkkkddbdfjjbbddfffjjbdjjfdddjfffbbdffdkBkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkBdeehllhhqfffffddbbdfffj",
+  "gggggggggggdddddbbdfddbddffddbbbdfddddffdbbbddfdddkBkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkBeehddhhqppppliibbdfffj",
+  "ggggggggggdddddfbbdfddbddffddbbbdfdddfffdbbbddfdddkBkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkBehhhhqddpplibddfjjjf",
+  "ggggggggggdddffbddffjjdddffjjdddffjjdfffjdddfffjjdgBggggggggggggkkkkBBBBkkkgggggggkkkkBBBBkkkggkkkkkehhhhddvvvvvdfffjjjj",
+  "gggggggggdddfffdbbddbbjffjjfffjjjjffdfffjdddfffjjdgBggggggggggggkkkkBBBBkkkgggggggkkkkBBBBkkkggkkkkkehhhhddllllldfffjjjj",
+  "gggggggggdddffbbbbddbbddddfjjjsbddffdddjfffjbddffdgBggggggggggggkkkkBBBBkkkgggggggkkkkBBBBkkkggkkkkkkhhhhddllllldddfffff",
+  "gkkkkkkkkkkfffbbddffjjdbbdfjjjsbddffdddfjjjsbddffdggBgggggggggggkkkkkkkkkkkgggggggkkkkkkkkkkkggkkkkkkhhhhdddddlddddppllp",
+  "gkkkkkBBBbbdddbbffjjffjddfdbbbbdffdddffdbbbbdffdddggBggggggggggggggggggggggggggggggggggggggggggkkkkkkhhhhBBdddlddddddllp",
+  "gkkkkkBBBbbdddbbffjjffjddfjddddfffjddffjddddfffjddggBggggggggggggggggggggggggggggggggggggggggggkkkkkkeehhkkBddlddddddllp",
+  "gkkkkkBBbddfffjjdbbjjjfddfjddddfffjddffjddddfffjddggBggggggggggggggkkkkkkkkkkkkkggggggggkkkkkkkkkkkkkeehhkkkBddddddddddd",
+  "gkkkkkbbdffjjjffjddfffdddjfffjjjjjfddjjfffjjjjjfddggBggggggggggggggkkkkkBBBBBkkkggggggggkkkkkBBBBBkkkeehhkkkkBdddddddddd",
+  "gkkkkkbbdffjjjffjddfffdddjfffjjjjjfddjjfffjjjjjfddggBggggggggggggggkkkkkBBBBBkkkggggggggkkkkkBBBBBkkkeehhkkkkkBBdddddddd",
+  "ggggggddfffjjjjjfddjjjffffjjjssjjjfddffjjjssjjjfddgggBgggggggggggggkkkkkBBBBBkkkggggggggkkkkkBBBBBkkkkkkkkkkkkkkBddddddd",
+  "ggggggdddfffffffdddjjfddddfffjjjffdddddfffjjjffdddgggBgggggggggggggkkkkkBBBBBkkkggggggggkkkkkBBBBBkkkkkkkkkkkkkkkBdddddd",
+  "ggggggdddfffffffdddjjfddddfffjjjffdddddfffjjjffdddgggBgggggggggggggkkkkkkkkkkkkkggggggggkkkkkkkkkkkkkkkkkkkkkkkkkkkddddd"
+ ],
+ "lanes": [
+  {
+   "name": "main left",
+   "destination": "Woodlands Checkpoint",
+   "toward_camera": false,
+   "points": [
+    [
+     69.8,
+     87.5,
+     1.4
+    ],
+    [
+     63.4,
+     67.5,
+     1.0
+    ],
+    [
+     58.6,
+     52.5,
+     0.7
+    ],
+    [
+     54.9,
+     40.8,
+     0.47
+    ],
+    [
+     51.9,
+     27.6,
+     0.2
+    ],
+    [
+     52.5,
+     18.8,
+     0.1
+    ]
+   ]
+  },
+  {
+   "name": "main middle",
+   "destination": "Woodlands Checkpoint",
+   "toward_camera": false,
+   "points": [
+    [
+     93.8,
+     87.5,
+     1.4
+    ],
+    [
+     84.0,
+     67.5,
+     1.0
+    ],
+    [
+     72.9,
+     52.5,
+     0.7
+    ],
+    [
+     65.2,
+     40.8,
+     0.47
+    ],
+    [
+     56.5,
+     27.6,
+     0.2
+    ],
+    [
+     55.0,
+     18.8,
+     0.1
+    ]
+   ]
+  },
+  {
+   "name": "main right",
+   "destination": "Woodlands Checkpoint",
+   "toward_camera": false,
+   "points": [
+    [
+     116.2,
+     87.5,
+     1.4
+    ],
+    [
+     104.4,
+     67.5,
+     1.0
+    ],
+    [
+     87.1,
+     52.5,
+     0.7
+    ],
+    [
+     75.4,
+     40.8,
+     0.47
+    ],
+    [
+     62.9,
+     27.6,
+     0.2
+    ],
+    [
+     57.5,
+     18.8,
+     0.1
+    ]
+   ]
+  },
+  {
+   "name": "left road",
+   "destination": "Woodlands Ave 3",
+   "toward_camera": false,
+   "points": [
+    [
+     3.1,
+     75.0,
+     1.15
+    ],
+    [
+     5.6,
+     67.5,
+     1.0
+    ],
+    [
+     8.8,
+     55.0,
+     0.75
+    ],
+    [
+     13.8,
+     43.8,
+     0.53
+    ],
+    [
+     20.0,
+     36.2,
+     0.38
+    ],
+    [
+     26.2,
+     31.9,
+     0.29
+    ]
+   ]
+  },
+  {
+   "name": "far upper",
+   "destination": "",
+   "toward_camera": true,
+   "points": [
+    [
+     75.0,
+     25.0,
+     0.15
+    ],
+    [
+     86.2,
+     28.2,
+     0.21
+    ],
+    [
+     103.8,
+     35.2,
+     0.35
+    ],
+    [
+     120.0,
+     42.1,
+     0.49
+    ],
+    [
+     132.5,
+     48.1,
+     0.61
+    ]
+   ]
+  },
+  {
+   "name": "far lower",
+   "destination": "",
+   "toward_camera": true,
+   "points": [
+    [
+     87.5,
+     32.8,
+     0.3
+    ],
+    [
+     103.8,
+     41.6,
+     0.48
+    ],
+    [
+     120.0,
+     50.2,
+     0.66
+    ],
+    [
+     132.5,
+     56.2,
+     0.78
+    ]
+   ]
+  }
+ ],
+ "attribution": "Contains information from Traffic Images (Land Transport Authority) accessed on 2026-12-15 from Data.gov.sg which is made available under the terms of the Singapore Open Data Licence version 1.0 https://data.gov.sg/open-data-licence"
+}

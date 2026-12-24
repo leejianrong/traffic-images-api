@@ -130,6 +130,29 @@ class Scene:
                     f"the {self.width}x{self.height} scene"
                 )
 
+    def to_dict(self) -> dict[str, object]:
+        """A JSON-ready form for the web app (palette as ``#rrggbb``)."""
+        return {
+            "camera_id": self.camera_id,
+            "title": self.title,
+            "width": self.width,
+            "height": self.height,
+            "palette": {
+                k: f"#{r:02x}{g:02x}{b:02x}" for k, (r, g, b) in self.palette.items()
+            },
+            "rows": list(self.rows),
+            "lanes": [
+                {
+                    "name": lane.name,
+                    "destination": lane.destination,
+                    "toward_camera": lane.toward_camera,
+                    "points": [[p.x, p.y, p.scale] for p in lane.points],
+                }
+                for lane in self.lanes
+            ],
+            "attribution": self.attribution,
+        }
+
     def to_image(self) -> Image.Image:
         """The background as an ``RGB`` image, ready for ``lines_from_image``."""
         lut = {k: v for k, v in self.palette.items()}

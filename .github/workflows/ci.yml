@@ -81,6 +81,27 @@ jobs:
       - name: pytest
         run: uv run pytest -q
 
+  # Web app (Vite + Svelte + TS). Not a required check yet.
+  web:
+    name: web (check, build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 12
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm check
+      - run: pnpm build
+
   # Per-module coverage of the offline suite, written to the job summary.
   #
   # ADVISORY, NOT A GATE: no threshold, and continue-on-error so a coverage
