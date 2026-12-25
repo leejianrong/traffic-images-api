@@ -5,9 +5,7 @@ committed as data. No vehicles, people or plates."""
 
 from sgtraffic.scene import Lane, LanePoint, Scene
 
-ATTRIBUTION = (
-    'Contains information from Traffic Images (Land Transport Authority) accessed on 2026-12-15 from Data.gov.sg which is made available under the terms of the Singapore Open Data Licence version 1.0 https://data.gov.sg/open-data-licence'
-)
+ATTRIBUTION = "Contains information from Traffic Images (Land Transport Authority) accessed on 2026-12-15 from Data.gov.sg which is made available under the terms of the Singapore Open Data Licence version 1.0 https://data.gov.sg/open-data-licence"
 
 PALETTE = {
     "a": (28, 128, 92),
@@ -117,12 +115,81 @@ SCENE = Scene(
     palette=PALETTE,
     rows=ROWS,
     lanes=(
-        Lane('main left', (LanePoint(69.8, 87.5, 1.40), LanePoint(63.4, 67.5, 1.00), LanePoint(58.6, 52.5, 0.70), LanePoint(54.9, 40.8, 0.47), LanePoint(51.9, 27.6, 0.20), LanePoint(52.5, 18.8, 0.10),), toward_camera=False, destination='Woodlands Checkpoint'),
-        Lane('main middle', (LanePoint(93.8, 87.5, 1.40), LanePoint(84.0, 67.5, 1.00), LanePoint(72.9, 52.5, 0.70), LanePoint(65.2, 40.8, 0.47), LanePoint(56.5, 27.6, 0.20), LanePoint(55.0, 18.8, 0.10),), toward_camera=False, destination='Woodlands Checkpoint'),
-        Lane('main right', (LanePoint(116.2, 87.5, 1.40), LanePoint(104.4, 67.5, 1.00), LanePoint(87.1, 52.5, 0.70), LanePoint(75.4, 40.8, 0.47), LanePoint(62.9, 27.6, 0.20), LanePoint(57.5, 18.8, 0.10),), toward_camera=False, destination='Woodlands Checkpoint'),
-        Lane('left road', (LanePoint(3.1, 75.0, 1.15), LanePoint(5.6, 67.5, 1.00), LanePoint(8.8, 55.0, 0.75), LanePoint(13.8, 43.8, 0.53), LanePoint(20.0, 36.2, 0.38), LanePoint(26.2, 31.9, 0.29),), toward_camera=False, destination='Woodlands Ave 3'),
-        Lane('far upper', (LanePoint(75.0, 25.0, 0.15), LanePoint(86.2, 28.2, 0.21), LanePoint(103.8, 35.2, 0.35), LanePoint(120.0, 42.1, 0.49), LanePoint(132.5, 48.1, 0.61),), toward_camera=True, destination=''),
-        Lane('far lower', (LanePoint(87.5, 32.8, 0.30), LanePoint(103.8, 41.6, 0.48), LanePoint(120.0, 50.2, 0.66), LanePoint(132.5, 56.2, 0.78),), toward_camera=True, destination=''),
+        Lane(
+            "main left",
+            (
+                LanePoint(69.8, 87.5, 1.40),
+                LanePoint(63.4, 67.5, 1.00),
+                LanePoint(58.6, 52.5, 0.70),
+                LanePoint(54.9, 40.8, 0.47),
+                LanePoint(51.9, 27.6, 0.20),
+                LanePoint(52.5, 18.8, 0.10),
+            ),
+            toward_camera=False,
+            destination="Woodlands Checkpoint",
+        ),
+        Lane(
+            "main middle",
+            (
+                LanePoint(93.8, 87.5, 1.40),
+                LanePoint(84.0, 67.5, 1.00),
+                LanePoint(72.9, 52.5, 0.70),
+                LanePoint(65.2, 40.8, 0.47),
+                LanePoint(56.5, 27.6, 0.20),
+                LanePoint(55.0, 18.8, 0.10),
+            ),
+            toward_camera=False,
+            destination="Woodlands Checkpoint",
+        ),
+        Lane(
+            "main right",
+            (
+                LanePoint(116.2, 87.5, 1.40),
+                LanePoint(104.4, 67.5, 1.00),
+                LanePoint(87.1, 52.5, 0.70),
+                LanePoint(75.4, 40.8, 0.47),
+                LanePoint(62.9, 27.6, 0.20),
+                LanePoint(57.5, 18.8, 0.10),
+            ),
+            toward_camera=False,
+            destination="Woodlands Checkpoint",
+        ),
+        Lane(
+            "left road",
+            (
+                LanePoint(3.1, 75.0, 1.15),
+                LanePoint(5.6, 67.5, 1.00),
+                LanePoint(8.8, 55.0, 0.75),
+                LanePoint(13.8, 43.8, 0.53),
+                LanePoint(20.0, 36.2, 0.38),
+                LanePoint(26.2, 31.9, 0.29),
+            ),
+            toward_camera=False,
+            destination="Woodlands Ave 3",
+        ),
+        Lane(
+            "far upper",
+            (
+                LanePoint(75.0, 25.0, 0.15),
+                LanePoint(86.2, 28.2, 0.21),
+                LanePoint(103.8, 35.2, 0.35),
+                LanePoint(120.0, 42.1, 0.49),
+                LanePoint(132.5, 48.1, 0.61),
+            ),
+            toward_camera=True,
+            destination="",
+        ),
+        Lane(
+            "far lower",
+            (
+                LanePoint(87.5, 32.8, 0.30),
+                LanePoint(103.8, 41.6, 0.48),
+                LanePoint(120.0, 50.2, 0.66),
+                LanePoint(132.5, 56.2, 0.78),
+            ),
+            toward_camera=True,
+            destination="",
+        ),
     ),
     attribution=ATTRIBUTION,
     source_note="Composed from assets; layout read from daylight frames, 2026-12-15.",
