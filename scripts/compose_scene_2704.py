@@ -65,6 +65,70 @@ class Scene2704:
             x, y = (float(np.interp(t, d, seg[:, k])) for k in (0, 1))
             self.put(name, x, y, flip=flip)
 
+    def paint_roads(self) -> None:
+        """Edge lines, lane dividers and the far carriageway's dashes."""
+        # Main carriageway: both edges and the VP they converge on.
+        le = ((394.0, 160.0), (422.0, 540.0))
+        re = ((462.0, 142.0), (912.0, 540.0))
+        top, bot = 150.0, 560.0
+
+        def x_at(edge, y):
+            (x0, y0), (x1, y1) = edge
+            return x0 + (x1 - x0) * (y - y0) / (y1 - y0)
+
+        def cell(x, y):
+            return (x / CELL, y / CELL)
+
+        def solid(edge, width=(1, 1)):
+            far, near = (x_at(edge, top), top), (x_at(edge, bot), bot)
+            scenekit.road_line(self.img, cell(*far), cell(*near), "l", width=width)
+
+        solid(le)
+        solid(re)
+        # Lane dividers fan out from the point where the edges meet.
+        gap0 = x_at(re, 0.0) - x_at(le, 0.0)
+        gap1 = x_at(re, 100.0) - x_at(le, 100.0)
+        t = -gap0 / ((gap1 - gap0) / 100.0)  # row where the edges meet
+        vp = (x_at(le, t), t)
+        for bx in (575.0, 736.0):
+            k = (bx - vp[0]) / (540.0 - vp[1])
+            far = (vp[0] + k * (190.0 - vp[1]), 190.0)
+            near = (vp[0] + k * (bot - vp[1]), bot)
+            scenekit.road_line(
+                self.img,
+                cell(*far),
+                cell(*near),
+                "l",
+                period=0.42,
+                duty=0.36,
+                width=(1, 2),
+            )
+        # Opposite carriageway and the slip road on the left.
+        for far, near in [
+            ((690.0, 245.0), (960.0, 372.0)),
+            ((770.0, 282.0), (1040.0, 410.0)),
+        ]:
+            scenekit.road_line(
+                self.img,
+                cell(*far),
+                cell(*near),
+                "l",
+                z_far=4.0,
+                period=0.55,
+                duty=0.4,
+                width=(1, 2),
+            )
+        scenekit.road_line(
+            self.img,
+            cell(185, 262),
+            cell(40, 540),
+            "l",
+            z_far=4.0,
+            period=0.55,
+            duty=0.4,
+            width=(1, 2),
+        )
+
 
 def build() -> Image.Image:
     s = Scene2704()
@@ -157,53 +221,8 @@ def build() -> Image.Image:
             (760, 320),
         ],
     )
-    # Shade the main asphalt by distance: pale far away, dark near the camera.
-    for y in range(H):
-        for x in range(W):
-            if s.img.getpixel((x, y)) == PAL["j"] and x < 118 and y * CELL < 1000:
-                py = y * CELL
-                if py < 260 and x * CELL < 560:
-                    s.img.putpixel((x, y), PAL["i"])
-                elif py > 440 and x * CELL < 760:
-                    s.img.putpixel((x, y), PAL["k"])
-    # Edge lines and lane dashes.
-    s.line(
-        "l",
-        [
-            (410, 150),
-            (402, 200),
-            (392, 250),
-            (396, 300),
-            (402, 350),
-            (415, 450),
-            (425, 540),
-        ],
-    )
-    s.line(
-        "l",
-        [
-            (460, 140),
-            (530, 217),
-            (580, 275),
-            (630, 315),
-            (730, 395),
-            (830, 465),
-            (905, 530),
-        ],
-    )
-    s.line("l", [(590, 175), (680, 205), (830, 252), (960, 302)])
-    s.along(
-        "road_lane_dash",
-        [(433, 221), (455, 275), (480, 326), (528, 420), (590, 540)],
-        6,
-    )
-    s.along(
-        "road_lane_dash",
-        [(472, 220), (490, 241), (515, 271), (560, 320), (638, 408), (755, 540)],
-        6,
-    )
-    s.along("road_lane_dash", [(690, 245), (770, 282), (895, 341), (960, 372)], 4)
-    s.along("road_lane_dash", [(185, 262), (140, 340), (85, 450), (55, 520)], 4)
+    # Markings are straight perspective lines, so everything converges cleanly.
+    s.paint_roads()
     # Guardrails.
     s.along(
         "guardrail",

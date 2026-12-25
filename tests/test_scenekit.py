@@ -29,3 +29,32 @@ def test_stamp_clips_and_contact_sheet_renders():
     scenekit.stamp(canvas, assets.get("tree_small"), 0, 5)  # half off-screen
     sheet = scenekit.contact_sheet(list(assets.ASSETS.values()))
     assert sheet.width > 0
+
+
+def test_road_line_dashes_are_evenly_spaced_in_depth_and_aligned():
+    from PIL import Image
+
+    def rows_painted(x0, x1):
+        img = Image.new("RGB", (60, 60), scenekit.PALETTE["j"])
+        scenekit.road_line(
+            img, (x0, 4), (x1, 60), "l", z_far=5.0, period=0.5, duty=0.34
+        )
+        white = scenekit.PALETTE["l"]
+        return {
+            y for y in range(60) for x in range(60) if img.getpixel((x, y)) == white
+        }
+
+    a, b = rows_painted(20, 10), rows_painted(30, 50)
+    assert a == b  # same far/near rows, so neighbouring lanes' dashes line up
+    assert 0 < len(a) < 56  # dashed, not solid
+
+
+def test_road_line_solid_covers_every_row():
+    from PIL import Image
+
+    img = Image.new("RGB", (30, 30), scenekit.PALETTE["j"])
+    scenekit.road_line(img, (10, 0), (12, 30), "l")
+    white = scenekit.PALETTE["l"]
+    assert {
+        y for y in range(30) for x in range(30) if img.getpixel((x, y)) == white
+    } == set(range(31)) & set(range(30))

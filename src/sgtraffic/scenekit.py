@@ -12,7 +12,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageDraw
 
 RGB = tuple[int, int, int]
 
@@ -139,3 +139,43 @@ def contact_sheet(assets: list[Asset], zoom: int = 6, per_row: int = 6) -> Image
         oy = (i // per_row) * cell_h + (cell_h - big.height) // 2
         sheet.paste(big, (ox, oy), big)
     return sheet
+
+
+def road_line(
+    img: Image.Image,
+    far: tuple[float, float],
+    near: tuple[float, float],
+    key: str,
+    *,
+    z_far: float = 8.0,
+    period: float = 0.0,
+    duty: float = 0.4,
+    width: tuple[int, int] = (1, 1),
+) -> None:
+    """Paint a straight road marking running from ``far`` to ``near`` (grid px).
+
+    Solid when ``period`` is 0. Otherwise dashed with perspective: dashes are
+    evenly spaced in depth ``z`` (``z_far`` .. 1 = nearest), so they stretch and
+    thicken toward the camera. Lines that share their far and near ``y`` get
+    dashes at the same rows, which keeps neighbouring lanes in step.
+    ``width`` is the stroke at the far and near ends, in px.
+    """
+    rgb = PALETTE[key]
+    draw = ImageDraw.Draw(img)
+    fx, fy = far
+    nx, ny = near
+
+    def at(z: float) -> tuple[int, int, int]:
+        u = (1 / z - 1 / z_far) / (1 - 1 / z_far)
+        w = round(width[0] + (width[1] - width[0]) * u)
+        return round(fx + (nx - fx) * u), round(fy + (ny - fy) * u), max(1, w)
+
+    if period <= 0:
+        a, b = at(z_far), at(1.0)
+        draw.line([a[:2], b[:2]], fill=rgb, width=max(a[2], b[2]))
+        return
+    z = z_far
+    while z > 1.0:
+        a, b = at(z), at(max(1.0, z - period * duty))
+        draw.line([a[:2], b[:2]], fill=rgb, width=b[2])
+        z -= period
