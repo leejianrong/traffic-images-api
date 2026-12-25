@@ -177,5 +177,8 @@ def road_line(
     z = z_far
     while z > 1.0:
         a, b = at(z), at(max(1.0, z - period * duty))
+        if abs(a[1] - b[1]) < b[2] + 1:  # judged on depth so lanes stay in step
+            z -= period
+            continue  # too short to read as a dash
         draw.line([a[:2], b[:2]], fill=rgb, width=b[2])
         z -= period
