@@ -1,6 +1,7 @@
 from PIL import Image
 
 from sgtraffic import pixelfont, scene
+from sgtraffic.scene import get_scene
 
 
 def test_committed_2704_scene_is_valid_attributed_and_names_its_roads():
@@ -25,3 +26,14 @@ def test_lane_destination_defaults_to_empty():
 
     lane = Lane("x", (LanePoint(0, 0, 1), LanePoint(1, 1, 1)), False)
     assert lane.destination == ""
+
+
+def test_hd_tier_matches_the_terminal_scene_in_meaning():
+    low, hd = get_scene("2704"), get_scene("2704", hd=True)
+    assert low is not None and hd is not None
+    hd.validate()
+    assert (hd.width, hd.height) == (320, 180)
+    assert [(lane.name, lane.destination, lane.toward_camera) for lane in hd.lanes] == [
+        (lane.name, lane.destination, lane.toward_camera) for lane in low.lanes
+    ]
+    assert hd.attribution == low.attribution

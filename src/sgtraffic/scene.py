@@ -20,7 +20,8 @@ import numpy as np
 from PIL import Image
 
 RGB = tuple[int, int, int]
-# Lane points may lie this far outside the grid, so cars can enter/exit smoothly.
+# Lane points may lie this far outside a 120-wide grid (scaled up for wider ones),
+# so cars can enter/exit smoothly.
 OFFSCREEN_MARGIN = 40.0
 _SAFE_ID = re.compile(r"[A-Za-z0-9]{1,16}")
 
@@ -120,7 +121,7 @@ class Scene:
             raise SceneError(f"lane {lane.name!r} needs at least 2 points")
         if lane.length() == 0:
             raise SceneError(f"lane {lane.name!r} has zero length")
-        m = OFFSCREEN_MARGIN
+        m = OFFSCREEN_MARGIN * max(1.0, self.width / 120)
         for p in lane.points:
             if p.scale <= 0:
                 raise SceneError(f"lane {lane.name!r} has a non-positive scale")
@@ -160,18 +161,20 @@ class Scene:
         return Image.fromarray(arr)
 
 
-def get_scene(camera_id: str) -> Scene | None:
+def get_scene(camera_id: str, *, hd: bool = False) -> Scene | None:
     """The committed scene for ``camera_id``, or ``None`` if there isn't one.
 
-    Scenes live in ``sgtraffic.scenes.cam_<id>`` as a module-level ``SCENE``.
+    Scenes live in ``sgtraffic.scenes.cam_<id>`` as a module-level ``SCENE``;
+    ``hd=True`` asks for the 320x180 web tier in ``cam_<id>_hd`` instead.
     The id is checked before it becomes part of an import name.
     """
     if not _SAFE_ID.fullmatch(camera_id):
         return None
+    suffix = "_hd" if hd else ""
     try:
-        mod = importlib.import_module(f"sgtraffic.scenes.cam_{camera_id}")
+        mod = importlib.import_module(f"sgtraffic.scenes.cam_{camera_id}{suffix}")
     except ModuleNotFoundError as exc:
-        if exc.name == f"sgtraffic.scenes.cam_{camera_id}":
+        if exc.name == f"sgtraffic.scenes.cam_{camera_id}{suffix}":
             return None
         raise
     scene = mod.SCENE
