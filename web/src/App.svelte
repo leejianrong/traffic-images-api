@@ -2,20 +2,32 @@
   import { onMount } from 'svelte'
   import { loadLatest, loadScene, watchFrames, type Latest } from './lib/api'
   import SceneCanvas from './lib/SceneCanvas.svelte'
+  import { Traffic } from './lib/sim'
   import type { Scene } from './lib/types'
 
   const CAMERA = '2704'
   let scene = $state<Scene | null>(null)
   let latest = $state<Latest | null>(null)
+  let traffic = $state<Traffic | null>(null)
   let error = $state('')
 
   async function refresh() {
     latest = await loadLatest(CAMERA)
+    if (latest && traffic) {
+      traffic.setCongestion(latest.congestion)
+      traffic.setTargets(latest.lanes.map((l) => ({ ...l })))
+    }
   }
 
   onMount(() => {
-    loadScene(CAMERA).then((s) => (scene = s), (e) => (error = String(e)))
-    refresh().catch(() => {})
+    loadScene(CAMERA).then(
+      (s) => {
+        scene = s
+        traffic = new Traffic(s)
+        refresh().catch(() => {})
+      },
+      (e) => (error = String(e)),
+    )
     return watchFrames((f) => f.camera_id === CAMERA && refresh())
   })
 </script>
@@ -26,7 +38,7 @@
     <p class="dim">{error}</p>
   {:else if scene}
     <h2>{scene.title}</h2>
-    <SceneCanvas {scene} />
+    <SceneCanvas {scene} traffic={traffic ?? undefined} />
     <p class="stats">
       {#if latest}
         {latest.vehicles} vehicles · congestion {latest.congestion}/100
