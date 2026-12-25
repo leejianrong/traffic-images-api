@@ -172,31 +172,6 @@ _RAW: dict[str, list[str]] = {
         "yyyyyyyyyyyyyy",
         ".yyyyyyyyyyyy.",
     ],
-    # Road pieces. Stamped repeatedly, scaled by distance.
-    "road_lane_dash": [
-        "jjjjjjjj",
-        "jjjllljj",
-        "jjjllljj",
-        "jjjjjjjj",
-    ],
-    "road_plain": [
-        "jjjjjjjj",
-        "jjjjjjjj",
-        "jjjjjjjj",
-        "jjjjjjjj",
-    ],
-    "road_edge_line": [
-        "jjjjjjll",
-        "jjjjjjll",
-        "jjjjjjll",
-        "jjjjjjll",
-    ],
-    "road_shoulder": [
-        "kkkkkkkk",
-        "kkkkkkkk",
-        "kkkkkkkk",
-        "kkkkkkkk",
-    ],
 }
 
 ASSETS: dict[str, Asset] = {
