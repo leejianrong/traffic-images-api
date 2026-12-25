@@ -1,8 +1,11 @@
 <script lang="ts">
+  import { lanePosition, type Traffic } from './sim'
+  import { drawVehicle } from './sprites'
   import type { Scene } from './types'
 
-  let { scene }: { scene: Scene } = $props()
+  let { scene, traffic }: { scene: Scene; traffic?: Traffic } = $props()
   let canvas: HTMLCanvasElement
+  let cars: HTMLCanvasElement
 
   // One text label per destination, anchored where its lanes leave the frame.
   const labels = $derived.by(() => {
@@ -36,10 +39,41 @@
       }
     })
   })
+
+  // Vehicles live on their own canvas so the background is painted once.
+  $effect(() => {
+    if (!traffic) return
+    const tr = traffic
+    const ctx = cars.getContext('2d')!
+    cars.width = scene.width
+    cars.height = scene.height
+    const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+    let last = performance.now()
+    let raf = 0
+    const draw = () => {
+      ctx.clearRect(0, 0, scene.width, scene.height)
+      const placed = tr.vehicles.map((v) => ({ v, p: lanePosition(scene.lanes[v.lane], v.t) }))
+      placed.sort((a, b) => a.p.y - b.p.y)
+      for (const { v, p } of placed) {
+        const away = !scene.lanes[v.lane].toward_camera
+        drawVehicle(ctx, v.category, v.paint, p.x, p.y, p.scale, scene.width, away)
+      }
+    }
+    const frame = (now: number) => {
+      tr.step(Math.min(0.1, (now - last) / 1000))
+      last = now
+      draw()
+      raf = requestAnimationFrame(frame)
+    }
+    if (still) draw()
+    else raf = requestAnimationFrame(frame)
+    return () => cancelAnimationFrame(raf)
+  })
 </script>
 
 <div class="frame" style:aspect-ratio="{scene.width} / {scene.height}">
   <canvas bind:this={canvas} aria-label={scene.title}></canvas>
+  <canvas class="cars" bind:this={cars} aria-hidden="true"></canvas>
   {#each labels as l (l.text)}
     <span class="label" style:left="{l.left}%" style:top="{l.top}%">
       {l.toward ? '↓' : '↑'} {l.text}
@@ -60,6 +94,10 @@
     width: 100%;
     height: 100%;
     image-rendering: pixelated;
+  }
+  .cars {
+    position: absolute;
+    inset: 0;
   }
   .label {
     position: absolute;
