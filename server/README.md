@@ -25,3 +25,9 @@ uv run pytest                           # offline tests
 | `GET /api/stream` | server-sent events, one `frame` per newly stored frame; resumes from `Last-Event-ID`; at most 100 clients |
 
 Every JSON response carries an `attribution` string. CORS allows any origin for these read-only endpoints. Data © Land Transport Authority via Data.gov.sg, under the [Singapore Open Data Licence v1.0](https://data.gov.sg/open-data-licence); any page showing it must carry that attribution.
+
+## Docker
+
+```bash
+docker compose up --build   # API on :8000, SQLite in the `sgtraffic-data` volume
+```
