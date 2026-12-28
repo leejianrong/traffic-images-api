@@ -58,3 +58,14 @@ def test_road_line_solid_covers_every_row():
     assert {
         y for y in range(30) for x in range(30) if img.getpixel((x, y)) == white
     } == set(range(31)) & set(range(30))
+
+
+def test_hd_assets_mirror_the_low_set_and_validate():
+    from sgtraffic import assets, assets_hd
+
+    assert set(assets_hd.ASSETS) <= set(assets.ASSETS)
+    for a in assets_hd.ASSETS.values():
+        a.validate()
+        low = assets.get(a.name)
+        # drawn at about 8/3 of the 120x68 size so one layout serves both tiers
+        assert abs(a.width / low.width - 8 / 3) < 0.35

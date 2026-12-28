@@ -1,6 +1,10 @@
 """Compose the scene for camera 2704 (BKE, Woodlands flyover) from assets.
 
     uv run python scripts/compose_scene_2704.py > src/sgtraffic/scenes/cam_2704.py
+    uv run python scripts/compose_scene_2704.py --hd > src/sgtraffic/scenes/cam_2704_hd.py
+
+``--hd`` is the 320x180 web tier: the same plate-space layout with the
+higher-detail ``assets_hd``. The terminal keeps the 120x68 tier.
 
 OFFLINE AUTHORING TOOL. The view is *composed*: assets (trees, hedge, guardrail,
 signs, buildings) are stamped back to front at a perspective scale, roads are
@@ -11,14 +15,33 @@ cell), but nothing is copied from it. No vehicles, people or plates.
 
 from __future__ import annotations
 
+import sys
+
 import numpy as np
 from PIL import Image, ImageDraw
 
-from sgtraffic import assets, scenekit
+from sgtraffic import assets, assets_hd, scenekit
 
 W, H = 120, 68
 CELL = 8.0
+A = assets
+K = 1.0  # detail factor over the 120x68 tier (8 / CELL)
 HORIZON = 17.0  # grid row where the road meets the far trees
+
+
+def use_tier(hd: bool) -> None:
+    """Point the module at the 120x68 tier, or the 320x180 one."""
+    global W, H, CELL, A, K, HORIZON
+    W, H, CELL, A = (320, 180, 3.0, assets_hd) if hd else (120, 68, 8.0, assets)
+    K = 8.0 / CELL
+    HORIZON = 17.0 * K
+
+
+def stroke(a: int, b: int) -> tuple[int, int]:
+    """Line widths for the tier: 1-2 px at 120 wide, proportionally more at 320."""
+    return max(1, round(a * K * 0.8)), max(1, round(b * K * 0.8))
+
+
 PAL = scenekit.PALETTE
 POOL = "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
 
@@ -46,9 +69,7 @@ class Scene2704:
     def put(self, name, px, py, s=None, flip=False):
         """Stamp an asset whose base sits at plate position ``(px, py)``."""
         s = scale_at(py) if s is None else s
-        scenekit.stamp(
-            self.img, assets.get(name), px / CELL, py / CELL, scale=s, flip=flip
-        )
+        scenekit.stamp(self.img, A.get(name), px / CELL, py / CELL, scale=s, flip=flip)
 
     def poly(self, key, pts):
         self.d.polygon(g(pts), fill=PAL[key])
@@ -79,9 +100,11 @@ class Scene2704:
         def cell(x, y):
             return (x / CELL, y / CELL)
 
-        def solid(edge, width=(1, 1)):
+        def solid(edge, width=None):
             far, near = (x_at(edge, top), top), (x_at(edge, bot), bot)
-            scenekit.road_line(self.img, cell(*far), cell(*near), "l", width=width)
+            scenekit.road_line(
+                self.img, cell(*far), cell(*near), "l", width=width or stroke(1, 1)
+            )
 
         solid(le)
         solid(re)
@@ -101,7 +124,7 @@ class Scene2704:
                 "l",
                 period=0.42,
                 duty=0.36,
-                width=(1, 2),
+                width=stroke(1, 2),
             )
         # Opposite carriageway and the slip road on the left.
         for far, near in [
@@ -116,7 +139,7 @@ class Scene2704:
                 z_far=4.0,
                 period=0.55,
                 duty=0.4,
-                width=(1, 2),
+                width=stroke(1, 2),
             )
         scenekit.road_line(
             self.img,
@@ -126,7 +149,7 @@ class Scene2704:
             z_far=4.0,
             period=0.55,
             duty=0.4,
-            width=(1, 2),
+            width=stroke(1, 2),
         )
 
 
@@ -135,9 +158,9 @@ def build() -> Image.Image:
     d = s.d
     # Sky and distant skyline.
     d.rectangle([0, 0, W, HORIZON], fill=PAL["x"])
-    d.rectangle([0, 0, W, 4], fill=PAL["y"])
+    d.rectangle([0, 0, W, round(4 * K)], fill=PAL["y"])
     for x, y in [(14, 6), (84, 4), (104, 9)]:
-        scenekit.stamp(s.img, assets.get("cloud"), x, y, scale=1.0)
+        scenekit.stamp(s.img, A.get("cloud"), x * K, y * K, scale=1.0)
     for name, x in [
         ("building_tall", 41),
         ("building_low", 52),
@@ -145,7 +168,7 @@ def build() -> Image.Image:
         ("building_tall", 56),
         ("building_low", 36),
     ]:
-        scenekit.stamp(s.img, assets.get(name), x, HORIZON + 1, scale=0.9)
+        scenekit.stamp(s.img, A.get(name), x * K, HORIZON + K, scale=0.9)
     d.rectangle([0, HORIZON, W, H], fill=PAL["b"])
 
     # Roads (flat fills, shaded by distance), then paint.
@@ -331,7 +354,8 @@ def lane_source() -> str:
     return out
 
 
-def emit() -> str:
+def emit(hd: bool = False) -> str:
+    use_tier(hd)
     img = build()
     colours = sorted({img.getpixel((x, y)) for y in range(H) for x in range(W)})
     key = dict(zip(colours, POOL, strict=False))
@@ -339,7 +363,9 @@ def emit() -> str:
     pal = "".join(f'    "{k}": {c},\n' for c, k in key.items())
     body = "".join(f'    "{r}",\n' for r in rows)
     return (
-        '"""Static scene for camera 2704 (BKE, Woodlands flyover).\n\n'
+        '"""Static scene for camera 2704 (BKE, Woodlands flyover), '
+        + ("320x180 web tier" if hd else "120x68 terminal tier")
+        + ".\n\n"
         "Composed from the pixel-art asset library by scripts/compose_scene_2704.py and\n"
         'committed as data. No vehicles, people or plates."""\n\n'
         "from sgtraffic.scene import Lane, LanePoint, Scene\n\n"
@@ -359,4 +385,4 @@ def emit() -> str:
 
 
 if __name__ == "__main__":
-    print(emit(), end="")
+    print(emit("--hd" in sys.argv), end="")
