@@ -26,6 +26,20 @@ minute, so any id printed in a README goes stale. `demo` picks for you.
 You need a TrueColor terminal. Check with `echo $COLORTERM`, which should say
 `truecolor`.
 
+## Web app
+
+The same cameras as pixel-art scenes with cars driving along the lanes, driven
+by live vehicle counts. Needs [pnpm](https://pnpm.io) as well as uv:
+
+```bash
+make dev    # API + poller and the web app, on free ports; Ctrl+C stops both
+```
+
+Open the address Vite prints. `#/` is the camera wall and `#/camera/2704` a
+single camera. The first frames take about a minute to arrive. Only camera 2704
+has a scene so far; the others show a placeholder. `make` lists the other
+targets. The server is documented in [`server/README.md`](server/README.md).
+
 ## What it looks like
 
 One frame from camera 4712 (AYE towards Tuas), captured at 00:20 SGT and put
@@ -251,7 +265,8 @@ The hook runs lint, format, type-check and the fast tests before every push, so
 a push rarely lands red. It takes about a second. Bypass it with
 `git push --no-verify` if you genuinely need to.
 
-The same four checks, which are worth running before you commit:
+`make check` runs the checks for the library, server and web app. The four for
+the library alone, which are worth running before you commit:
 
 ```bash
 uvx ruff@0.16.1 check src tests scripts
@@ -307,6 +322,9 @@ The split is written up in [ADR 0003](docs/adr/0003-two-test-layers.md).
 | `segment.py`    | SegFormer via ONNX Runtime → per-pixel background classes |
 | `tiles.py`      | code-defined tileable textures, painted over regions      |
 | `cli.py`        | Typer commands, interactive menu, auto-refresh loop       |
+| `scene.py`      | code-defined pixel-art scenes with lane paths             |
+| `server/`       | FastAPI app and poller that count vehicles per lane       |
+| `web/`          | Vite + Svelte app that draws the scenes and the cars      |
 
 ## Design decisions
 
