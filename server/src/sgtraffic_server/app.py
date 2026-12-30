@@ -40,6 +40,8 @@ def _start_poller(conn_path: Path, stop: threading.Event) -> threading.Thread:
                 interval=float(os.environ.get("SGT_POLL_INTERVAL", "60")),
                 should_stop=stop.is_set,
                 sleep=lambda s: stop.wait(s),
+                # 0 keeps every frame; hourly rollups are always kept.
+                retain_days=int(os.environ.get("SGT_RETAIN_DAYS", "0")),
             )
 
     thread = threading.Thread(target=work, name="poller", daemon=True)

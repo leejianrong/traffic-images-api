@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import sqlite3
 from collections.abc import Mapping
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 SCHEMA = """
@@ -28,6 +29,56 @@ CREATE INDEX IF NOT EXISTS frames_by_time ON frames (camera_id, frame_ts);
 """
 
 
+# Applied in order; PRAGMA user_version records how many have run.
+MIGRATIONS = [
+    # 1: a sortable UTC timestamp (indexable, unlike julianday(frame_ts)) and
+    # hourly rollups, so week-long hour/day queries read a few hundred rows.
+    """
+    ALTER TABLE frames ADD COLUMN ts_utc TEXT;
+    UPDATE frames SET ts_utc = strftime('%Y-%m-%dT%H:%M:%SZ', frame_ts);
+    CREATE INDEX frames_by_utc ON frames (camera_id, ts_utc);
+    CREATE TABLE hourly (
+        camera_id      TEXT NOT NULL,
+        hour           TEXT NOT NULL,     -- UTC, '2026-12-23T02:00:00Z'
+        frames         INTEGER NOT NULL,
+        vehicles_sum   INTEGER NOT NULL,
+        congestion_sum INTEGER NOT NULL,
+        PRIMARY KEY (camera_id, hour)
+    );
+    CREATE TABLE hourly_categories (
+        camera_id TEXT NOT NULL,
+        hour      TEXT NOT NULL,
+        category  TEXT NOT NULL,
+        total     INTEGER NOT NULL,
+        PRIMARY KEY (camera_id, hour, category)
+    );
+    INSERT INTO hourly
+        SELECT camera_id, strftime('%Y-%m-%dT%H:00:00Z', ts_utc), COUNT(*),
+               SUM(vehicles), SUM(congestion)
+        FROM frames GROUP BY 1, 2;
+    INSERT INTO hourly_categories
+        SELECT l.camera_id, strftime('%Y-%m-%dT%H:00:00Z', f.ts_utc), l.category, SUM(l.n)
+        FROM lane_counts l JOIN frames f USING (camera_id, frame_ts) GROUP BY 1, 2, 3;
+    """,
+]
+
+
+def _migrate(conn: sqlite3.Connection) -> None:
+    done = conn.execute("PRAGMA user_version").fetchone()[0]
+    for i, sql in enumerate(MIGRATIONS[done:], start=done + 1):
+        # executescript commits first, so put the version bump inside the same script.
+        conn.executescript(f"BEGIN;{sql}PRAGMA user_version = {i};COMMIT;")
+
+
+def _utc(ts: str) -> datetime:
+    dt = datetime.fromisoformat(ts)
+    return dt.astimezone(UTC) if dt.tzinfo else dt.replace(tzinfo=UTC)
+
+
+def _iso(dt: datetime) -> str:
+    return dt.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def connect(path: str | Path) -> sqlite3.Connection:
     """Open (creating if needed) the database at ``path`` (``:memory:`` works)."""
     if str(path) != ":memory:":
@@ -36,6 +87,7 @@ def connect(path: str | Path) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA foreign_keys=ON")
     conn.executescript(SCHEMA)
+    _migrate(conn)
     return conn
 
 
@@ -57,13 +109,31 @@ def save_frame(
     counts: Mapping[tuple[str, str], int],
 ) -> bool:
     """Store one processed frame. ``False`` if that frame was already stored."""
+    when = _utc(frame_ts)
+    hour = _iso(when.replace(minute=0, second=0))
     with conn:
         cur = conn.execute(
-            "INSERT OR IGNORE INTO frames VALUES (?, ?, ?, ?, ?)",
-            (camera_id, frame_ts, seen_at, vehicles, congestion),
+            "INSERT OR IGNORE INTO frames"
+            " (camera_id, frame_ts, seen_at, vehicles, congestion, ts_utc)"
+            " VALUES (?, ?, ?, ?, ?, ?)",
+            (camera_id, frame_ts, seen_at, vehicles, congestion, _iso(when)),
         )
         if cur.rowcount == 0:
             return False
+        conn.execute(
+            "INSERT INTO hourly VALUES (?, ?, 1, ?, ?) ON CONFLICT DO UPDATE SET"
+            " frames = frames + 1, vehicles_sum = vehicles_sum + excluded.vehicles_sum,"
+            " congestion_sum = congestion_sum + excluded.congestion_sum",
+            (camera_id, hour, vehicles, congestion),
+        )
+        per_category: dict[str, int] = {}
+        for (_, cat), n in counts.items():
+            per_category[cat] = per_category.get(cat, 0) + n
+        conn.executemany(
+            "INSERT INTO hourly_categories VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE"
+            " SET total = total + excluded.total",
+            [(camera_id, hour, cat, n) for cat, n in per_category.items()],
+        )
         conn.executemany(
             "INSERT INTO lane_counts VALUES (?, ?, ?, ?, ?)",
             [(camera_id, frame_ts, lane, cat, n) for (lane, cat), n in counts.items()],
@@ -99,7 +169,7 @@ def latest(conn: sqlite3.Connection, camera_id: str) -> dict | None:
     """The newest stored frame for a camera, with its per-lane counts."""
     row = conn.execute(
         f"SELECT {_FRAME_COLS} FROM frames WHERE camera_id = ? "
-        "ORDER BY julianday(frame_ts) DESC LIMIT 1",
+        "ORDER BY ts_utc DESC LIMIT 1",
         (camera_id,),
     ).fetchone()
     return None if row is None else _frame(conn, row)
@@ -126,10 +196,6 @@ def frames_after(
     return [(r[0], _frame(conn, r[1:])) for r in rows]
 
 
-# SQLite strftime works in UTC after applying a stored offset, so buckets are UTC.
-_BUCKETS = {"hour": "%Y-%m-%dT%H:00:00Z", "day": "%Y-%m-%dT00:00:00Z"}
-
-
 def history(
     conn: sqlite3.Connection,
     camera_id: str,
@@ -140,51 +206,68 @@ def history(
     """Counts over ``[start, end]`` (ISO 8601), per frame or averaged per hour/day.
 
     Each point: ``t``, ``vehicles``, ``congestion`` and ``categories`` (vehicles of
-    each category; averaged per frame for hour/day buckets).
+    each category; averaged per frame for hour/day buckets). Hour/day points come
+    from the hourly rollups, so a window includes every hour it touches in full.
     """
-    window = "AND julianday(frame_ts) BETWEEN julianday(?) AND julianday(?)"
+    t0, t1 = _utc(start), _utc(end)
     if bucket == "frame":
+        window = (camera_id, _iso(t0), _iso(t1))
         frames = conn.execute(
-            f"SELECT frame_ts, vehicles, congestion FROM frames WHERE camera_id = ? {window} "
-            "ORDER BY julianday(frame_ts)",
-            (camera_id, start, end),
+            "SELECT frame_ts, vehicles, congestion FROM frames"
+            " WHERE camera_id = ? AND ts_utc BETWEEN ? AND ? ORDER BY ts_utc",
+            window,
         ).fetchall()
         cats: dict[str, dict[str, float]] = {}
         for ts, cat, n in conn.execute(
-            "SELECT l.frame_ts, l.category, SUM(l.n) FROM lane_counts l WHERE l.camera_id = ? "
-            + window.replace("frame_ts", "l.frame_ts")
-            + " GROUP BY l.frame_ts, l.category",
-            (camera_id, start, end),
+            "SELECT l.frame_ts, l.category, SUM(l.n) FROM lane_counts l"
+            " JOIN frames f USING (camera_id, frame_ts)"
+            " WHERE f.camera_id = ? AND f.ts_utc BETWEEN ? AND ?"
+            " GROUP BY l.frame_ts, l.category",
+            window,
         ):
             cats.setdefault(ts, {})[cat] = n
         return [
             {"t": ts, "vehicles": v, "congestion": c, "categories": cats.get(ts, {})}
             for ts, v, c in frames
         ]
-    fmt = _BUCKETS[bucket]
+    window = (camera_id, _iso(t0.replace(minute=0, second=0)), _iso(t1))
+    key = "hour" if bucket == "hour" else "substr(hour, 1, 10) || 'T00:00:00Z'"
     points = conn.execute(
-        f"SELECT strftime('{fmt}', frame_ts) AS b, COUNT(*), AVG(vehicles), AVG(congestion) "
-        f"FROM frames WHERE camera_id = ? {window} GROUP BY b ORDER BY b",
-        (camera_id, start, end),
+        f"SELECT {key} AS b, SUM(frames), SUM(vehicles_sum), SUM(congestion_sum)"
+        " FROM hourly WHERE camera_id = ? AND hour BETWEEN ? AND ? GROUP BY b ORDER BY b",
+        window,
     ).fetchall()
     cat_totals: dict[str, dict[str, float]] = {}
     for b, cat, total in conn.execute(
-        f"SELECT strftime('{fmt}', l.frame_ts) AS b, l.category, SUM(l.n) FROM lane_counts l "
-        "WHERE l.camera_id = ? "
-        + window.replace("frame_ts", "l.frame_ts")
-        + " GROUP BY b, l.category",
-        (camera_id, start, end),
+        f"SELECT {key} AS b, category, SUM(total) FROM hourly_categories"
+        " WHERE camera_id = ? AND hour BETWEEN ? AND ? GROUP BY b, category",
+        window,
     ):
         cat_totals.setdefault(b, {})[cat] = total
     return [
         {
             "t": b,
             "frames": n,
-            "vehicles": round(v, 2),
-            "congestion": round(c, 1),
+            "vehicles": round(v / n, 2),
+            "congestion": round(c / n, 1),
             "categories": {
                 k: round(t / n, 2) for k, t in cat_totals.get(b, {}).items()
             },
         }
         for b, n, v, c in points
     ]
+
+
+def prune(conn: sqlite3.Connection, keep_days: int, now: datetime | None = None) -> int:
+    """Delete per-frame rows older than ``keep_days``; hourly rollups are kept.
+
+    Returns the number of frames removed.
+    """
+    cutoff = _iso((now or datetime.now(UTC)) - timedelta(days=keep_days))
+    with conn:
+        conn.execute(
+            "DELETE FROM lane_counts WHERE (camera_id, frame_ts) IN"
+            " (SELECT camera_id, frame_ts FROM frames WHERE ts_utc < ?)",
+            (cutoff,),
+        )
+        return conn.execute("DELETE FROM frames WHERE ts_utc < ?", (cutoff,)).rowcount
