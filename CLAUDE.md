@@ -19,6 +19,10 @@ uv run pytest                    # fast layer: offline test suite (synthetic fix
 uv run pytest -m integration     # heavy layer: real ONNX models + live API
 ```
 
+`make` lists the shortcuts: `make dev` runs API + web app, `make check` runs every gate.
+Never add a `Co-Authored-By: Claude` trailer or a "Generated with Claude Code" line to
+commits or PRs.
+
 Use `uv` for everything. Never call `pip` or a bare `python`. Python 3.12+.
 
 ## Architecture
