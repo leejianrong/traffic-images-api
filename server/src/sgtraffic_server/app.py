@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import csv
+import io
 import json
 import logging
 import os
@@ -16,7 +18,7 @@ from typing import Annotated, Literal
 import httpx
 from fastapi import FastAPI, HTTPException, Query, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response, StreamingResponse
 from sgtraffic import scene
 from sgtraffic.locations import expressway, friendly_name
 
@@ -59,6 +61,21 @@ _STREAM_TICK = 2.0  # seconds between database checks
 _HEARTBEAT_EVERY = 15.0
 
 Bucket = Literal["frame", "hour", "day"]
+Format = Literal["json", "csv"]
+
+
+def _csv(rows: list[dict], columns: list[str], filename: str) -> Response:
+    """CSV with the attribution as a leading ``#`` comment line."""
+    out = io.StringIO()
+    out.write(f"# {ATTRIBUTION}\n")
+    writer = csv.DictWriter(out, columns, restval=0, extrasaction="ignore")
+    writer.writeheader()
+    writer.writerows(rows)
+    return Response(
+        out.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{filename}"'},
+    )
 
 
 def lane_destinations(camera_id: str) -> dict[str, str]:
@@ -104,7 +121,15 @@ def create_app(
         if thread is not None:
             thread.join(timeout=5)
 
-    app = FastAPI(title="sgtraffic", lifespan=lifespan)
+    app = FastAPI(
+        title="sgtraffic",
+        summary="Vehicle counts from Singapore traffic cameras.",
+        description=(
+            "Counts only, never images. Every response carries its attribution: "
+            f"{ATTRIBUTION}"
+        ),
+        lifespan=lifespan,
+    )
     # Read-only public API: any site may fetch it.
     app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["GET"])
 
@@ -151,13 +176,14 @@ def create_app(
             raise HTTPException(404, f"no data yet for camera {camera_id}")
         return {"attribution": ATTRIBUTION, **_with_destinations(row)}
 
-    @app.get("/api/cameras/{camera_id}/history")
+    @app.get("/api/cameras/{camera_id}/history", response_model=None)
     def history(
         camera_id: str,
         start: Annotated[str | None, Query(alias="from")] = None,
         end: Annotated[str | None, Query(alias="to")] = None,
         bucket: Bucket = "frame",
-    ) -> dict:
+        format: Format = "json",
+    ) -> dict | Response:
         """Counts over a window (default: the last 24 hours), UTC buckets."""
         t1 = _parse_time(end, "to") if end else datetime.now(UTC)
         t0 = _parse_time(start, "from") if start else t1 - timedelta(hours=24)
@@ -168,6 +194,16 @@ def create_app(
                 422, "frame-level history is limited to 7 days; use bucket=hour"
             )
         points = read(db.history, camera_id, t0.isoformat(), t1.isoformat(), bucket)
+        if format == "csv":
+            rows = [
+                {**p, **{f"n_{k}": v for k, v in p["categories"].items()}}
+                for p in points
+            ]
+            extra = sorted({c for p in points for c in p["categories"]})
+            columns = ["t", "frames", "vehicles", "congestion"] + [
+                f"n_{c}" for c in extra
+            ]
+            return _csv(rows, columns, f"{camera_id}-{bucket}.csv")
         return {
             "attribution": ATTRIBUTION,
             "camera_id": camera_id,
@@ -177,13 +213,14 @@ def create_app(
             "points": points,
         }
 
-    @app.get("/api/cameras/{camera_id}/flow")
+    @app.get("/api/cameras/{camera_id}/flow", response_model=None)
     def flow(
         camera_id: str,
         start: Annotated[str | None, Query(alias="from")] = None,
         end: Annotated[str | None, Query(alias="to")] = None,
         bucket: Literal["hour", "day"] = "hour",
-    ) -> dict:
+        format: Format = "json",
+    ) -> dict | Response:
         """Average vehicles per frame in each lane (default: the last 24 hours, UTC).
 
         ``lanes`` maps each lane to where it leads, so clients can group by direction.
@@ -194,6 +231,14 @@ def create_app(
             raise HTTPException(422, "from must be before to")
         out = read(db.flow, camera_id, t0.isoformat(), t1.isoformat(), bucket)
         dest = lane_destinations(camera_id)
+        if format == "csv":
+            rows = [
+                {"t": p["t"], "frames": p["frames"], **p["lanes"]}
+                for p in out["points"]
+            ]
+            return _csv(
+                rows, ["t", "frames", *out["lanes"]], f"{camera_id}-flow-{bucket}.csv"
+            )
         return {
             "attribution": ATTRIBUTION,
             "camera_id": camera_id,
