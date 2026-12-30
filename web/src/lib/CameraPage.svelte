@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import { loadLatest, loadScene, watchFrames, type Latest } from './api'
+  import { loadFlow, loadLatest, loadMix, loadScene, watchFrames, type Latest } from './api'
+  import { flowByDirection, mixByCategory, type Chart } from './charts'
   import SceneCanvas from './SceneCanvas.svelte'
+  import StackedBars from './StackedBars.svelte'
   import { Traffic } from './sim'
   import type { Scene } from './types'
 
@@ -10,6 +12,8 @@
   let latest = $state<Latest | null>(null)
   let traffic = $state<Traffic | null>(null)
   let error = $state('')
+  let flow = $state<Chart | null>(null)
+  let mix = $state<Chart | null>(null)
 
   async function refresh() {
     latest = await loadLatest(id)
@@ -19,7 +23,15 @@
     }
   }
 
+  async function loadCharts() {
+    const [f, m] = await Promise.all([loadFlow(id), loadMix(id)])
+    flow = f && flowByDirection(f)
+    mix = m && mixByCategory(m)
+  }
+
   onMount(() => {
+    loadCharts().catch(() => {})
+    const charts = setInterval(() => loadCharts().catch(() => {}), 5 * 60_000)
     loadScene(id).then(
       (s) => {
         scene = s
@@ -28,7 +40,11 @@
       },
       () => (error = `Camera ${id} has no scene yet.`),
     )
-    return watchFrames((f) => f.camera_id === id && refresh())
+    const stop = watchFrames((f) => f.camera_id === id && refresh())
+    return () => {
+      stop()
+      clearInterval(charts)
+    }
   })
 </script>
 
@@ -45,6 +61,8 @@
       waiting for live data…
     {/if}
   </p>
+  {#if flow}<StackedBars title="Direction of travel" chart={flow} />{/if}
+  {#if mix}<StackedBars title="Vehicle types" chart={mix} />{/if}
   <footer class="dim">{scene.attribution}</footer>
 {:else}
   <p class="dim">loading…</p>

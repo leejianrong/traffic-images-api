@@ -177,6 +177,33 @@ def create_app(
             "points": points,
         }
 
+    @app.get("/api/cameras/{camera_id}/flow")
+    def flow(
+        camera_id: str,
+        start: Annotated[str | None, Query(alias="from")] = None,
+        end: Annotated[str | None, Query(alias="to")] = None,
+        bucket: Literal["hour", "day"] = "hour",
+    ) -> dict:
+        """Average vehicles per frame in each lane (default: the last 24 hours, UTC).
+
+        ``lanes`` maps each lane to where it leads, so clients can group by direction.
+        """
+        t1 = _parse_time(end, "to") if end else datetime.now(UTC)
+        t0 = _parse_time(start, "from") if start else t1 - timedelta(hours=24)
+        if t0 >= t1:
+            raise HTTPException(422, "from must be before to")
+        out = read(db.flow, camera_id, t0.isoformat(), t1.isoformat(), bucket)
+        dest = lane_destinations(camera_id)
+        return {
+            "attribution": ATTRIBUTION,
+            "camera_id": camera_id,
+            "from": t0.isoformat(),
+            "to": t1.isoformat(),
+            "bucket": bucket,
+            "lanes": {lane: dest.get(lane, "") for lane in out["lanes"]},
+            "points": out["points"],
+        }
+
     @app.get("/api/stream")
     async def stream(request: Request) -> StreamingResponse:
         """Server-sent events: one ``frame`` event per newly stored frame.

@@ -101,3 +101,11 @@ def test_stream_refuses_clients_beyond_the_cap(client, monkeypatch):
 
     monkeypatch.setattr(app_module, "MAX_STREAMS", 0)
     assert client.get("/api/stream").status_code == 503
+
+
+def test_flow_groups_lanes_with_their_destinations(client):
+    body = client.get("/api/cameras/2704/flow").json()
+    assert set(body["lanes"]) == {"main left", "main right"}
+    assert body["lanes"]["main left"] == "Woodlands Checkpoint"
+    assert sum(p["frames"] for p in body["points"]) == 3
+    assert "attribution" in body
