@@ -50,7 +50,10 @@ def test_history_per_frame_defaults_to_last_24_hours(client):
 
 
 def test_history_hour_bucket_averages_and_window_filters(client):
-    start = (datetime.now(UTC) - timedelta(hours=2, minutes=30)).isoformat()
+    # hour buckets include every hour the window touches, so start on a boundary
+    start = (
+        (datetime.now(UTC) - timedelta(hours=2)).replace(minute=0, second=0).isoformat()
+    )
     body = client.get(
         "/api/cameras/2704/history", params={"from": start, "bucket": "hour"}
     ).json()

@@ -14,6 +14,7 @@ uv run pytest                           # offline tests
 | `SGT_DB` | `data/sgtraffic.db` | SQLite file (move it to carry history to another host) |
 | `SGT_POLL` | `1` | `0` disables the poller |
 | `SGT_POLL_INTERVAL` | `60` | seconds between passes; a camera is processed only when its frame timestamp is new |
+| `SGT_RETAIN_DAYS` | `0` | delete per-frame rows older than this many days (`0` keeps all); hourly rollups are always kept |
 | `SGT_HOST` / `SGT_PORT` | `127.0.0.1` / `8000` | bind address |
 
 | Endpoint | Returns |

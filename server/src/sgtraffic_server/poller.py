@@ -89,12 +89,15 @@ def run_forever(
     camera_ids: set[str] | None = None,
     sleep: Callable[[float], object] = time.sleep,
     should_stop: Callable[[], bool] = lambda: False,
+    retain_days: int = 0,
 ) -> None:
     """Poll until ``should_stop``; an API outage is logged and retried next tick."""
     while not should_stop():
         try:
             n = poll_once(conn, client, detector, camera_ids=camera_ids)
             log.info("stored %d new frame(s)", n)
+            if retain_days:
+                db.prune(conn, retain_days)
         except api.TrafficAPIError as exc:
             log.warning("camera API unavailable: %s", exc)
         sleep(interval)
