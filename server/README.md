@@ -32,3 +32,5 @@ Every JSON response carries an `attribution` string. CORS allows any origin for 
 ```bash
 docker compose up --build   # API on :8000, SQLite in the `sgtraffic-data` volume
 ```
+
+The public endpoints are documented in [`docs/api.md`](../docs/api.md).

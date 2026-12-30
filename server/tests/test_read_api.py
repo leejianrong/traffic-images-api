@@ -109,3 +109,26 @@ def test_flow_groups_lanes_with_their_destinations(client):
     assert body["lanes"]["main left"] == "Woodlands Checkpoint"
     assert sum(p["frames"] for p in body["points"]) == 3
     assert "attribution" in body
+
+
+def test_history_csv_has_attribution_and_one_row_per_point(client):
+    r = client.get("/api/cameras/2704/history", params={"format": "csv"})
+    assert r.headers["content-type"].startswith("text/csv")
+    lines = r.text.splitlines()
+    assert lines[0].startswith("# Contains information from Traffic Images")
+    assert lines[1] == "t,frames,vehicles,congestion,n_car,n_motorbike"
+    assert len(lines) == 2 + 3
+
+
+def test_flow_csv_has_a_column_per_lane(client):
+    lines = client.get(
+        "/api/cameras/2704/flow", params={"format": "csv"}
+    ).text.splitlines()
+    assert lines[1] == "t,frames,main left,main right"
+
+
+def test_openapi_description_carries_the_attribution(client):
+    assert (
+        "Singapore Open Data"
+        in client.get("/openapi.json").json()["info"]["description"]
+    )
