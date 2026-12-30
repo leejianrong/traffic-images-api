@@ -42,3 +42,22 @@ export async function loadCameras(): Promise<CameraInfo[]> {
   if (!res.ok) throw new Error(`cameras: ${res.status}`)
   return (await res.json()).cameras
 }
+
+export interface Flow {
+  lanes: Record<string, string>
+  points: { t: string; frames: number; lanes: Record<string, number> }[]
+}
+
+export interface Mix {
+  points: { t: string; categories: Record<string, number> }[]
+}
+
+export async function loadFlow(cameraId: string): Promise<Flow | null> {
+  const res = await fetch(`/api/cameras/${cameraId}/flow`)
+  return res.ok ? res.json() : null
+}
+
+export async function loadMix(cameraId: string): Promise<Mix | null> {
+  const res = await fetch(`/api/cameras/${cameraId}/history?bucket=hour`)
+  return res.ok ? res.json() : null
+}

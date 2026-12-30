@@ -60,6 +60,19 @@ MIGRATIONS = [
         SELECT l.camera_id, strftime('%Y-%m-%dT%H:00:00Z', f.ts_utc), l.category, SUM(l.n)
         FROM lane_counts l JOIN frames f USING (camera_id, frame_ts) GROUP BY 1, 2, 3;
     """,
+    # 2: per-lane hourly totals, for directional flow.
+    """
+    CREATE TABLE hourly_lanes (
+        camera_id TEXT NOT NULL,
+        hour      TEXT NOT NULL,
+        lane      TEXT NOT NULL,
+        total     INTEGER NOT NULL,
+        PRIMARY KEY (camera_id, hour, lane)
+    );
+    INSERT INTO hourly_lanes
+        SELECT l.camera_id, strftime('%Y-%m-%dT%H:00:00Z', f.ts_utc), l.lane, SUM(l.n)
+        FROM lane_counts l JOIN frames f USING (camera_id, frame_ts) GROUP BY 1, 2, 3;
+    """,
 ]
 
 
@@ -127,8 +140,15 @@ def save_frame(
             (camera_id, hour, vehicles, congestion),
         )
         per_category: dict[str, int] = {}
-        for (_, cat), n in counts.items():
+        per_lane: dict[str, int] = {}
+        for (lane, cat), n in counts.items():
             per_category[cat] = per_category.get(cat, 0) + n
+            per_lane[lane] = per_lane.get(lane, 0) + n
+        conn.executemany(
+            "INSERT INTO hourly_lanes VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE"
+            " SET total = total + excluded.total",
+            [(camera_id, hour, lane, n) for lane, n in per_lane.items()],
+        )
         conn.executemany(
             "INSERT INTO hourly_categories VALUES (?, ?, ?, ?) ON CONFLICT DO UPDATE"
             " SET total = total + excluded.total",
@@ -256,6 +276,38 @@ def history(
         }
         for b, n, v, c in points
     ]
+
+
+def flow(
+    conn: sqlite3.Connection, camera_id: str, start: str, end: str, bucket: str = "hour"
+) -> dict:
+    """Average vehicles per frame in each lane, per hour or day over ``[start, end]``.
+
+    Returns ``{"lanes": [...], "points": [{"t", "frames", "lanes": {lane: avg}}]}``.
+    """
+    t0, t1 = _utc(start), _utc(end)
+    window = (camera_id, _iso(t0.replace(minute=0, second=0)), _iso(t1))
+    key = "hour" if bucket == "hour" else "substr(hour, 1, 10) || 'T00:00:00Z'"
+    frames = dict(
+        conn.execute(
+            f"SELECT {key} AS b, SUM(frames) FROM hourly"
+            " WHERE camera_id = ? AND hour BETWEEN ? AND ? GROUP BY b",
+            window,
+        )
+    )
+    points: dict[str, dict[str, float]] = {b: {} for b in sorted(frames)}
+    for b, lane, total in conn.execute(
+        f"SELECT {key} AS b, lane, SUM(total) FROM hourly_lanes"
+        " WHERE camera_id = ? AND hour BETWEEN ? AND ? GROUP BY b, lane",
+        window,
+    ):
+        points[b][lane] = round(total / frames[b], 2)
+    return {
+        "lanes": sorted({lane for p in points.values() for lane in p}),
+        "points": [
+            {"t": b, "frames": frames[b], "lanes": p} for b, p in points.items()
+        ],
+    }
 
 
 def prune(conn: sqlite3.Connection, keep_days: int, now: datetime | None = None) -> int:

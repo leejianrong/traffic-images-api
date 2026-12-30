@@ -66,7 +66,7 @@ def test_migration_backfills_rollups_for_an_existing_database(tmp_path):
     _fill(conn)
     # Rewind to the pre-migration shape: drop the rollups and the new column's data.
     conn.executescript(
-        "DROP TABLE hourly; DROP TABLE hourly_categories; DROP INDEX frames_by_utc;"
+        "DROP TABLE hourly; DROP TABLE hourly_categories; DROP TABLE hourly_lanes; DROP INDEX frames_by_utc;"
         "ALTER TABLE frames DROP COLUMN ts_utc; PRAGMA user_version = 0;"
     )
     conn.close()
@@ -96,3 +96,32 @@ def test_prune_drops_old_frames_but_keeps_the_rollups():
         )
         == 2
     )
+
+
+def test_flow_averages_each_lane_per_frame():
+    conn = db.connect(":memory:")
+    db.save_frame(
+        conn,
+        "c",
+        "2026-12-23T10:00:00+08:00",
+        "t",
+        3,
+        1,
+        {("a", "car"): 2, ("b", "car"): 1},
+    )
+    db.save_frame(conn, "c", "2026-12-23T10:30:00+08:00", "t", 1, 1, {("a", "car"): 1})
+    out = db.flow(conn, "c", "2026-12-23T00:00:00Z", "2026-12-24T00:00:00Z")
+    assert out["lanes"] == ["a", "b"]
+    assert out["points"] == [
+        {"t": "2026-12-23T02:00:00Z", "frames": 2, "lanes": {"a": 1.5, "b": 0.5}}
+    ]
+
+
+def test_migration_2_backfills_lane_totals(tmp_path):
+    path = tmp_path / "m.db"
+    conn = db.connect(path)
+    db.save_frame(conn, "c", "2026-12-23T10:00:00+08:00", "t", 2, 1, {("a", "car"): 2})
+    conn.executescript("DROP TABLE hourly_lanes; PRAGMA user_version = 1;")
+    conn.close()
+    out = db.flow(db.connect(path), "c", "2026-12-23T00:00:00Z", "2026-12-24T00:00:00Z")
+    assert out["points"][0]["lanes"] == {"a": 2.0}
