@@ -26,3 +26,19 @@ export function watchFrames(onFrame: (f: { camera_id: string }) => void): () => 
   es.addEventListener('frame', (e) => onFrame(JSON.parse((e as MessageEvent).data)))
   return () => es.close()
 }
+
+export interface CameraInfo {
+  camera_id: string
+  name: string
+  expressway: string
+  has_scene: boolean
+  frame_ts: string
+  vehicles: number
+  congestion: number
+}
+
+export async function loadCameras(): Promise<CameraInfo[]> {
+  const res = await fetch('/api/cameras')
+  if (!res.ok) throw new Error(`cameras: ${res.status}`)
+  return (await res.json()).cameras
+}
